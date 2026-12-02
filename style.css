@@ -45,6 +45,7 @@
 }
 .pill .wb { text-shadow: none; }
 [hidden] { display: none !important; }
+.lbl-short { display: none; }
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -273,6 +274,12 @@ dialog.confirm p { margin: .25rem 0 0; line-height: 1.45; }
 
 /* ---------- Handy ---------- */
 @media (max-width: 760px) {
+  .topbar { flex-wrap: nowrap; flex-direction: column; align-items: stretch; gap: .35rem; }
+  .topbar h1 { font-size: 1.05rem; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; gap: .15rem; scrollbar-width: none; }
+  .tab .lbl-long { display: none; }
+  .tab .lbl-short { display: inline; font-size: 1.1em; }
+  .tab { padding: .35rem .4rem; font-size: clamp(.74rem, 3.4vw, .9rem); white-space: nowrap; flex: 1 1 auto; }
   main { padding: .6rem; }
   .topbar { padding: .5rem .6rem; }
   .plan-layout { grid-template-columns: 1fr; gap: .6rem; }
