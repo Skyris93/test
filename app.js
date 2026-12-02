@@ -18,8 +18,8 @@ function defaultState() {
     facilities: [],
     shifts: [
       { id: uid(), name: 'Frei', short: '–', start: '', end: '', pause: 0, color: '#8a93a6', facilityIds: [] },
-      { id: uid(), name: 'Urlaub', short: 'U', start: '', end: '', pause: 0, color: '#1f8fbf', facilityIds: [] },
-      { id: uid(), name: 'Krank', short: 'K', start: '', end: '', pause: 0, color: '#d14b4b', facilityIds: [] },
+      { id: uid(), name: 'Urlaub', short: 'U', start: '', end: '', pause: 0, credit: 6, color: '#1f8fbf', facilityIds: [] },
+      { id: uid(), name: 'Krank', short: 'K', start: '', end: '', pause: 0, credit: 6, color: '#d14b4b', facilityIds: [] },
     ],
     // { id, date: 'YYYY-MM-DD', facilityId: <id> | null, shiftId }
     entries: [],
@@ -51,7 +51,15 @@ function save() {
   catch (e) { alert('Speichern fehlgeschlagen: ' + e.message); }
 }
 
-let state = load();
+let state = migrate(load());
+
+// Ältere Daten: Urlaub/Krank ohne Gutschrift bekommen 6 Stunden
+function migrate(st) {
+  for (const s of st.shifts) {
+    if (s.credit === undefined) s.credit = (!s.start && /^(urlaub|krank)$/i.test(s.name.trim())) ? 6 : 0;
+  }
+  return st;
+}
 let current = new Date(); current.setDate(1);
 let activeFac = null;      // in der Seitenleiste gewählte Einrichtung (ID oder NONE)
 let editingShift = null;
@@ -70,8 +78,13 @@ const fmtH = (h) => (Math.round(h * 100) / 100).toLocaleString('de-DE');
 const monthPrefix = () => `${current.getFullYear()}-${pad(current.getMonth() + 1)}`;
 const monthEntries = () => state.entries.filter((e) => e.date.startsWith(monthPrefix()));
 
+// Arbeitsdienst = Dienst mit Uhrzeiten (zählt als „Dienst“)
+const isWork = (s) => !!(s && s.start && s.end);
+
+// Stunden eines Dienstes: aus den Zeiten, sonst die Gutschrift (z. B. Urlaub/Krank = 6 h)
 function shiftHours(s) {
-  if (!s || !s.start || !s.end) return 0;
+  if (!s) return 0;
+  if (!isWork(s)) return Number(s.credit) || 0;
   const [sh, sm] = s.start.split(':').map(Number);
   const [eh, em] = s.end.split(':').map(Number);
   let mins = (eh * 60 + em) - (sh * 60 + sm);
@@ -99,8 +112,8 @@ function toast(msg) {
 function stats(entries) {
   let hours = 0, count = 0;
   for (const e of entries) {
-    const h = shiftHours(shiftById(e.shiftId));
-    hours += h; if (h > 0) count++;
+    const s = shiftById(e.shiftId);
+    hours += shiftHours(s); if (isWork(s)) count++;
   }
   return { hours, count };
 }
@@ -109,7 +122,7 @@ function stats(entries) {
 function sortedFacilities() {
   const counts = {};
   for (const e of monthEntries()) {
-    if (e.facilityId && shiftHours(shiftById(e.shiftId)) > 0) counts[e.facilityId] = (counts[e.facilityId] || 0) + 1;
+    if (e.facilityId && isWork(shiftById(e.shiftId))) counts[e.facilityId] = (counts[e.facilityId] || 0) + 1;
   }
   return state.facilities.slice().sort((a, b) =>
     (counts[b.id] || 0) - (counts[a.id] || 0) ||
@@ -146,7 +159,7 @@ function renderSidebar() {
     const { hours, count } = stats(mine);
     const f = facById(id);
     const sub = id === NONE
-      ? `${mine.length} Tag${mine.length === 1 ? '' : 'e'}`
+      ? `${hours ? `<b>${fmtH(hours)} h</b> · ` : ''}${mine.length} Tag${mine.length === 1 ? '' : 'e'}`
       : `<b>${fmtH(hours)} h</b> · ${count} Dienst${count === 1 ? '' : 'e'}`;
     return `<li>
       <button class="fac-item ${activeFac === id ? 'active' : ''} ${activeFac && activeFac !== id ? 'faded' : ''}"
@@ -161,11 +174,13 @@ function renderSidebar() {
   }).join('') || '<li class="empty">Noch keine Einrichtungen.<br>Tippe auf „+ Neu“.</li>';
 
   const total = stats(entries);
+  const absence = stats(entries.filter((e) => !isWork(shiftById(e.shiftId)))).hours;
   const split = state.facilities.filter((f) => entries.some((e) => e.facilityId === f.id)).length;
   document.getElementById('fac-total').innerHTML = `
     <span>Gesamt ${MONTHS[current.getMonth()]}</span>
     <b>${fmtH(total.hours)} h</b>
-    <small>${total.count} Dienst${total.count === 1 ? '' : 'e'}${split > 1 ? ` in ${split} Einrichtungen` : ''}</small>
+    <small>${total.count} Dienst${total.count === 1 ? '' : 'e'}${split > 1 ? ` in ${split} Einrichtungen` : ''}${
+      absence ? ` + ${fmtH(absence)} h Urlaub/Krank` : ''}</small>
     ${activeFac ? '<button class="link" id="show-all">Alle anzeigen</button>' : ''}`;
   document.getElementById('show-all')?.addEventListener('click', () => { activeFac = null; renderPlan(); });
 }
@@ -195,7 +210,7 @@ function renderCalendar() {
     const wd = new Date(y, m, d).getDay();
     const list = sortEntries(byDate[date] || []);
     const hit = activeFac && list.some((e) => facKey(e) === activeFac);
-    const working = list.filter((e) => shiftHours(shiftById(e.shiftId)) > 0).length;
+    const working = list.filter((e) => isWork(shiftById(e.shiftId))).length;
     const cls = ['day'];
     if (wd === 0 || wd === 6) cls.push('weekend');
     if (date === todayIso) cls.push('today');
@@ -290,7 +305,7 @@ function renderDialog() {
   const list = sortEntries(state.entries.filter((e) => e.date === dlgDate));
   document.getElementById('dlg-entries').innerHTML = list.map((e) => {
     const s = shiftById(e.shiftId); if (!s) return '';
-    const times = s.start && s.end ? `${s.start}–${s.end} · ${fmtH(shiftHours(s))} h` : '';
+    const times = isWork(s) ? `${s.start}–${s.end} · ${fmtH(shiftHours(s))} h` : shiftHours(s) ? `${fmtH(shiftHours(s))} h` : '';
     return `<li>
       <span class="swatch" style="background:${s.color}">${escapeHtml(s.short)}</span>
       <span class="grow"><b>${escapeHtml(s.name)}</b><br>
@@ -363,7 +378,7 @@ document.getElementById('dlg-new-shift').addEventListener('submit', (e) => {
   const f = e.target;
   const s = {
     id: uid(), name: f.name.value.trim(), short: f.short.value.trim(),
-    start: f.start.value, end: f.end.value, pause: Number(f.pause.value) || 0, color: f.color.value,
+    start: f.start.value, end: f.end.value, pause: Number(f.pause.value) || 0, credit: Number(f.credit.value) || 0, color: f.color.value,
     facilityIds: dlgFac === NONE ? [] : [dlgFac],
   };
   state.shifts.push(s);
@@ -424,7 +439,7 @@ function renderShifts() {
     const tags = facs.length
       ? facs.map((f) => `<span class="tag"><i class="dot" style="background:${f.color}"></i>${escapeHtml(f.name)}</span>`).join('')
       : `<span class="tag muted">${NONE_LABEL}</span>`;
-    const times = s.start && s.end ? `${s.start}–${s.end}${s.pause ? `, ${s.pause} min Pause` : ''}` : 'ohne Uhrzeit';
+    const times = isWork(s) ? `${s.start}–${s.end}${s.pause ? `, ${s.pause} min Pause` : ''}` : 'ohne Uhrzeit';
     return `<li data-id="${s.id}" class="${editingShift === s.id ? 'editing' : ''}">
       <span class="swatch" style="background:${s.color}">${escapeHtml(s.short)}</span>
       <div class="grow">
@@ -445,7 +460,7 @@ shiftForm.addEventListener('submit', (e) => {
   const facilityIds = [...document.querySelectorAll('#shift-fac-boxes input:checked')].map((c) => c.value);
   const data = {
     name: f.name.value.trim(), short: f.short.value.trim(),
-    start: f.start.value, end: f.end.value, pause: Number(f.pause.value) || 0,
+    start: f.start.value, end: f.end.value, pause: Number(f.pause.value) || 0, credit: Number(f.credit.value) || 0,
     color: f.color.value, facilityIds,
   };
   if (editingShift) {
@@ -476,7 +491,7 @@ document.getElementById('shift-list').addEventListener('click', (e) => {
     editingShift = s.id;
     const f = shiftForm;
     f.name.value = s.name; f.short.value = s.short; f.start.value = s.start; f.end.value = s.end;
-    f.pause.value = s.pause; f.color.value = s.color;
+    f.pause.value = s.pause; f.credit.value = s.credit || 0; f.color.value = s.color;
     renderShiftFacBoxes(s.facilityIds);
     document.getElementById('shift-form-title').textContent = `Dienst bearbeiten: ${s.name}`;
     document.getElementById('shift-submit').textContent = 'Speichern';

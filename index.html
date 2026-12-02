@@ -63,12 +63,13 @@
           <label>Beginn <input name="start" type="time"></label>
           <label>Ende <input name="end" type="time"></label>
           <label>Pause (min) <input name="pause" type="number" min="0" step="5" value="30" class="short"></label>
+          <label title="Zählt nur, wenn keine Uhrzeiten eingetragen sind (z. B. Urlaub, Krank)">Stunden ohne Uhrzeit <input name="credit" type="number" min="0" step="0.25" value="0" class="short"></label>
           <label>Farbe <input name="color" type="color" value="#2f9e6b"></label>
         </div>
         <fieldset>
           <legend>Einrichtungen</legend>
           <div id="shift-fac-boxes" class="checkboxes"></div>
-          <p class="hint">Ohne Einrichtung gilt der Dienst für „Frei / Urlaub / Krank“. Ohne Uhrzeiten zählt er 0 Stunden.</p>
+          <p class="hint">Ohne Einrichtung gilt der Dienst für „Frei / Urlaub / Krank“. Ohne Uhrzeiten zählt er die Stunden aus „Stunden ohne Uhrzeit“ (z. B. Urlaub und Krank je 6 h, Frei 0 h) und gilt nicht als Arbeitsdienst.</p>
         </fieldset>
         <div class="form-actions">
           <button type="submit" id="shift-submit">Dienst anlegen</button>
@@ -133,6 +134,7 @@
         <label>Beginn <input name="start" type="time"></label>
         <label>Ende <input name="end" type="time"></label>
         <label>Pause (min) <input name="pause" type="number" min="0" step="5" value="30" class="short"></label>
+          <label title="Zählt nur, wenn keine Uhrzeiten eingetragen sind (z. B. Urlaub, Krank)">Stunden ohne Uhrzeit <input name="credit" type="number" min="0" step="0.25" value="0" class="short"></label>
         <label>Farbe <input name="color" type="color" value="#2f9e6b"></label>
         <div class="row-actions">
           <button type="submit" class="small">Dienst anlegen</button>

@@ -24,6 +24,7 @@ Läuft komplett im Browser – ohne Server, ohne Installation.
 ## Weitere Funktionen
 
 - Nachtdienste über Mitternacht werden korrekt berechnet
+- Urlaub und Krank zählen je 6 Stunden (pro Dienst unter „Stunden ohne Uhrzeit“ einstellbar), Frei 0 Stunden
 - Rote Markierung am Tag, wenn mehrere Dienste eingetragen sind
 - Drucken (Querformat), CSV-Export als Dienstliste (Datum, Einrichtung, Dienst, Zeiten, Stunden)
 - JSON-Backup und -Import
