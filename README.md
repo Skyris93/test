@@ -5,7 +5,9 @@ Läuft komplett im Browser – ohne Server, ohne Installation.
 
 ## Starten
 
-`index.html` im Browser öffnen.
+- **Download-Version:** `dist/Dienstplan.html` – die ganze App in einer Datei. Herunterladen und im Browser öffnen,
+  funktioniert ohne Internet. Neu bauen mit `./build.sh`.
+- **Entwicklung:** `index.html` im Browser öffnen (lädt `style.css` und `app.js`).
 
 ## So funktioniert's
 
