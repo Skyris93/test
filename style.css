@@ -122,6 +122,8 @@ h2 { margin-top: 0; }
 .fac-note { font-size: .75rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fac-stats { font-size: .8rem; color: var(--muted); white-space: nowrap; text-align: right; }
 .fac-stats b { color: var(--text); }
+.fac-stats .hm { display: block; font-size: .72rem; }
+.fac-total .hm-total { grid-column: 1 / -1; justify-self: end; margin-top: -.2rem; }
 .fac-total {
   border-top: 1px solid var(--line); padding: .7rem .9rem;
   display: grid; grid-template-columns: 1fr auto; gap: .1rem .5rem; align-items: baseline;

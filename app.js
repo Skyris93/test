@@ -77,6 +77,14 @@ const facKey = (e) => e.facilityId ?? NONE;
 const facName = (id) => (id === NONE || id == null ? NONE_LABEL : facById(id)?.name ?? '?');
 const facColor = (id) => (id === NONE || id == null ? '#8a93a6' : facById(id)?.color ?? '#8a93a6');
 const fmtH = (h) => (Math.round(h * 100) / 100).toLocaleString('de-DE');
+// Stunden und Minuten, z. B. 8,25 → "8 Std. 15 Min."
+function fmtHM(h) {
+  const total = Math.round(h * 60), hh = Math.floor(total / 60), mm = total % 60;
+  return mm ? `${hh} Std. ${mm} Min.` : `${hh} Std.`;
+}
+// Dezimal plus Stunden/Minuten, z. B. "8,25 h (8 Std. 15 Min.)"; bei vollen Stunden nur "8 h"
+const fmtBoth = (h) => (Math.round(h * 60) % 60 ? `${fmtH(h)} h (${fmtHM(h)})` : `${fmtH(h)} h`);
+const hmLine = (h) => (Math.round(h * 60) % 60 ? `<span class="hm">${fmtHM(h)}</span>` : '');
 const monthPrefix = () => `${current.getFullYear()}-${pad(current.getMonth() + 1)}`;
 const monthEntries = () => state.entries.filter((e) => e.date.startsWith(monthPrefix()));
 
@@ -248,8 +256,8 @@ function renderSidebar() {
     const { hours, count } = stats(mine);
     const f = facById(id);
     const sub = id === NONE
-      ? `${hours ? `<b>${fmtH(hours)} h</b> · ` : ''}${mine.length} Tag${mine.length === 1 ? '' : 'e'}`
-      : `<b>${fmtH(hours)} h</b> · ${count} Dienst${count === 1 ? '' : 'e'}`;
+      ? `${hours ? `<b>${fmtH(hours)} h</b> · ` : ''}${mine.length} Tag${mine.length === 1 ? '' : 'e'}${hmLine(hours)}`
+      : `<b>${fmtH(hours)} h</b> · ${count} Dienst${count === 1 ? '' : 'e'}${hmLine(hours)}`;
     return `<li>
       <button class="fac-item ${activeFac === id ? 'active' : ''} ${activeFac && activeFac !== id ? 'faded' : ''}"
         data-fac="${id}" style="--fc:${facColor(id)}">
@@ -268,8 +276,9 @@ function renderSidebar() {
   document.getElementById('fac-total').innerHTML = `
     <span>Gesamt ${MONTHS[current.getMonth()]}</span>
     <b>${fmtH(total.hours)} h</b>
+    ${Math.round(total.hours * 60) % 60 ? `<small class="hm-total">= ${fmtHM(total.hours)}</small>` : ''}
     <small>${total.count} Dienst${total.count === 1 ? '' : 'e'}${split > 1 ? ` in ${split} Einrichtungen` : ''}${
-      absence ? ` + ${fmtH(absence)} h Urlaub/Krank` : ''}</small>
+      absence ? ` + ${fmtBoth(absence)} Urlaub/Krank` : ''}</small>
     ${activeFac ? '<button class="link" id="show-all">Alle anzeigen</button>' : ''}`;
   document.getElementById('show-all')?.addEventListener('click', () => { activeFac = null; renderPlan(); });
 }
@@ -356,13 +365,13 @@ document.getElementById('print-btn').onclick = () => window.print();
 
 // CSV: chronologische Liste aller Dienste des Monats
 document.getElementById('csv-btn').onclick = () => {
-  const rows = [['Datum', 'Tag', 'Einrichtung', 'Dienst', 'Beginn', 'Ende', 'Pause (min)', 'Stunden', 'Wohnbereich']];
+  const rows = [['Datum', 'Tag', 'Einrichtung', 'Dienst', 'Beginn', 'Ende', 'Pause (min)', 'Stunden', 'Std:Min', 'Wohnbereich']];
   const list = monthEntries().sort((a, b) => a.date.localeCompare(b.date));
   for (const e of list) {
     const s = shiftById(e.shiftId); if (!s) continue;
     const d = parseIso(e.date);
     rows.push([d.toLocaleDateString('de-DE'), WEEKDAYS[d.getDay()], facName(e.facilityId), s.name,
-      s.start, s.end, s.pause, fmtH(entryHours(e)), e.wb || '']);
+      s.start, s.end, s.pause, fmtH(entryHours(e)), (() => { const t = Math.round(entryHours(e) * 60); return `${Math.floor(t / 60)}:${pad(t % 60)}`; })(), e.wb || '']);
   }
   const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
   if (EMBEDDED) copyText(csv, 'Dienstliste kopiert (CSV).');
@@ -399,8 +408,8 @@ function renderDialog() {
   const list = sortEntries(state.entries.filter((e) => e.date === dlgDate));
   document.getElementById('dlg-entries').innerHTML = list.map((e) => {
     const s = shiftById(e.shiftId); if (!s) return '';
-    const times = isWork(s) ? `${s.start}–${s.end} · ${fmtH(shiftHours(s))} h`
-      : shiftHours(s) ? `${fmtH(entryHours(e))} h${entryHours(e) !== shiftHours(s) ? ` (${holidayName(e.date) || 'Wochenende'})` : ''}` : '';
+    const times = isWork(s) ? `${s.start}–${s.end} · ${fmtBoth(shiftHours(s))}`
+      : shiftHours(s) ? `${fmtBoth(entryHours(e))}${entryHours(e) !== shiftHours(s) ? ` (${holidayName(e.date) || 'Wochenende'})` : ''}` : '';
     return `<li>
       <span class="swatch" style="background:${s.color}">${escapeHtml(s.short)}</span>
       <span class="grow"><b>${escapeHtml(s.name)}</b><br>
@@ -556,7 +565,7 @@ function renderShifts() {
     return `<li data-id="${s.id}" class="${editingShift === s.id ? 'editing' : ''}">
       <span class="swatch" style="background:${s.color}">${escapeHtml(s.short)}</span>
       <div class="grow">
-        <b>${escapeHtml(s.name)}</b> <span class="meta">${times} · ${fmtH(shiftHours(s))} h</span>
+        <b>${escapeHtml(s.name)}</b> <span class="meta">${times} · ${fmtBoth(shiftHours(s))}</span>
         <div class="tags">${tags}</div>
       </div>
       <button class="icon" data-move="-1" title="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button>
