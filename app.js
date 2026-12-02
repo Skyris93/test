@@ -351,7 +351,31 @@ document.getElementById('calendar').addEventListener('click', (e) => {
   if (day) openDay(day.dataset.date);
 });
 
-function renderPlan() { renderSidebar(); renderCalendar(); }
+// Aufschlüsselung: welche Dienste wie oft und mit wie vielen Stunden – für die gewählte Zeile, sonst für alle
+function renderBreakdown() {
+  const entries = monthEntries().filter((e) => (activeFac ? matchesKey(e, activeFac) : true));
+  const byShift = new Map();
+  for (const e of entries) {
+    const s = shiftById(e.shiftId); if (!s) continue;
+    const row = byShift.get(s.id) || { s, count: 0, hours: 0 };
+    row.count++; row.hours += entryHours(e);
+    byShift.set(s.id, row);
+  }
+  const rows = [...byShift.values()]
+    .filter((r) => r.hours > 0 || isWork(r.s))
+    .sort((a, b) => b.count - a.count || a.s.name.localeCompare(b.s.name, 'de'));
+  document.getElementById('breakdown-title').textContent =
+    activeFac ? `Dienste: ${keyName(activeFac)}` : 'Dienste: alle Einrichtungen';
+  document.getElementById('breakdown-list').innerHTML = rows.map(({ s, count, hours }) => `
+    <li>
+      <span class="swatch sm" style="background:${s.color}">${escapeHtml(s.short)}</span>
+      <span class="bd-name">${escapeHtml(s.name)}${isWork(s) ? `<small>${s.start}–${s.end}</small>` : ''}</span>
+      <span class="bd-count">${count}×</span>
+      <span class="bd-hours"><b>${fmtH(hours)} h</b>${hmLine(hours)}</span>
+    </li>`).join('') || '<li class="empty">Keine Dienste in diesem Monat.</li>';
+}
+
+function renderPlan() { renderSidebar(); renderBreakdown(); renderCalendar(); }
 
 document.getElementById('prev-month').onclick = () => { current.setMonth(current.getMonth() - 1); renderPlan(); };
 document.getElementById('next-month').onclick = () => { current.setMonth(current.getMonth() + 1); renderPlan(); };
