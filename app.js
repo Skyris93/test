@@ -63,7 +63,7 @@ function migrate(st) {
   return st;
 }
 let current = new Date(); current.setDate(1);
-let activeFac = null;      // in der Seitenleiste gewählte Einrichtung (ID oder NONE)
+let activeFac = null;      // in der Seitenleiste gewählte Zeile: Einrichtungs-ID oder 'abs:<DienstID>' (Urlaub, Krank …)
 let editingShift = null;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -76,6 +76,12 @@ const facById = (id) => state.facilities.find((f) => f.id === id);
 const facKey = (e) => e.facilityId ?? NONE;
 const facName = (id) => (id === NONE || id == null ? NONE_LABEL : facById(id)?.name ?? '?');
 const facColor = (id) => (id === NONE || id == null ? '#8a93a6' : facById(id)?.color ?? '#8a93a6');
+// Seitenleiste: Abwesenheiten (Urlaub, Krank …) sind eigene Kategorien mit dem Schlüssel "abs:<DienstID>"
+const ABS = 'abs:';
+const isAbs = (k) => typeof k === 'string' && k.startsWith(ABS);
+const matchesKey = (e, k) => (isAbs(k) ? e.facilityId == null && ABS + e.shiftId === k : e.facilityId === k);
+const keyName = (k) => (isAbs(k) ? shiftById(k.slice(ABS.length))?.name ?? '?' : facName(k));
+const keyColor = (k) => (isAbs(k) ? shiftById(k.slice(ABS.length))?.color ?? '#8a93a6' : facColor(k));
 const fmtH = (h) => (Math.round(h * 100) / 100).toLocaleString('de-DE');
 // Stunden und Minuten, z. B. 8,25 → "8 Std. 15 Min."
 function fmtHM(h) {
@@ -247,23 +253,27 @@ document.querySelectorAll('.tab').forEach((btn) => {
 function renderSidebar() {
   const entries = monthEntries();
   const ids = sortedFacilities().map((f) => f.id);
-  if (entries.some((e) => e.facilityId == null)) ids.push(NONE);
+  // Urlaub, Krank usw. als eigene Zeilen – nur Abwesenheiten mit Stunden (Frei erscheint hier nicht)
+  for (const s of state.shifts) {
+    if (s.facilityIds.length === 0 && !isWork(s) && Number(s.credit) > 0 &&
+        entries.some((e) => e.facilityId == null && e.shiftId === s.id)) ids.push(ABS + s.id);
+  }
   if (activeFac && !ids.includes(activeFac)) activeFac = null;
 
   const list = document.getElementById('fac-side');
   list.innerHTML = ids.map((id) => {
-    const mine = entries.filter((e) => facKey(e) === id);
+    const mine = entries.filter((e) => matchesKey(e, id));
     const { hours, count } = stats(mine);
     const f = facById(id);
-    const sub = id === NONE
+    const sub = isAbs(id)
       ? `${hours ? `<b>${fmtH(hours)} h</b> · ` : ''}${mine.length} Tag${mine.length === 1 ? '' : 'e'}${hmLine(hours)}`
       : `<b>${fmtH(hours)} h</b> · ${count} Dienst${count === 1 ? '' : 'e'}${hmLine(hours)}`;
     return `<li>
       <button class="fac-item ${activeFac === id ? 'active' : ''} ${activeFac && activeFac !== id ? 'faded' : ''}"
-        data-fac="${id}" style="--fc:${facColor(id)}">
+        data-fac="${id}" style="--fc:${keyColor(id)}">
         <i class="dot"></i>
         <span class="fac-text">
-          <span class="fac-name">${escapeHtml(facName(id))}</span>
+          <span class="fac-name">${escapeHtml(keyName(id))}</span>
           ${f?.note ? `<span class="fac-note">${escapeHtml(f.note)}</span>` : ''}
         </span>
         <span class="fac-stats">${sub}</span>
@@ -307,7 +317,7 @@ function renderCalendar() {
     const date = `${y}-${pad(m + 1)}-${pad(d)}`;
     const wd = new Date(y, m, d).getDay();
     const list = sortEntries(byDate[date] || []);
-    const hit = activeFac && list.some((e) => facKey(e) === activeFac);
+    const hit = activeFac && list.some((e) => matchesKey(e, activeFac));
     const working = list.filter((e) => isWork(shiftById(e.shiftId))).length;
     const cls = ['day'];
     const hol = holidayName(date);
@@ -320,14 +330,14 @@ function renderCalendar() {
 
     const pills = list.map((e) => {
       const s = shiftById(e.shiftId); if (!s) return '';
-      const match = !activeFac || facKey(e) === activeFac;
+      const match = !activeFac || matchesKey(e, activeFac);
       const times = s.start && s.end ? `<span class="t">${s.start}–${s.end}</span>` : '';
       return `<span class="pill ${match ? '' : 'dim'}" style="--c:${s.color};--fc:${facColor(e.facilityId)}"
         title="${escapeHtml(`${s.name} · ${facName(e.facilityId)}${e.wb ? ` · Wohnbereich ${e.wb}` : ''}`)}">
         <i class="fdot"></i><b>${escapeHtml(s.short)}</b>${e.wb ? `<span class="wb">${escapeHtml(e.wb)}</span>` : ''}${times}</span>`;
     }).join('');
 
-    html += `<button class="${cls.join(' ')}" data-date="${date}" style="--fc:${facColor(activeFac)}"
+    html += `<button class="${cls.join(' ')}" data-date="${date}" style="--fc:${keyColor(activeFac)}"
       ${working > 1 ? 'title="Mehrere Dienste an diesem Tag"' : ''}>
       <span class="num">${d}</span>${hol ? `<span class="hol" title="${escapeHtml(hol)}">${escapeHtml(hol)}</span>` : ''}<span class="pills">${pills}</span></button>`;
   }
@@ -385,8 +395,8 @@ let dlgDate = null, dlgFac = null, dlgShift = null;
 
 function openDay(date) {
   dlgDate = date;
-  dlgFac = activeFac;
-  dlgShift = null;
+  dlgFac = isAbs(activeFac) ? NONE : activeFac;
+  dlgShift = isAbs(activeFac) ? activeFac.slice(ABS.length) : null;
   document.getElementById('dlg-wb').value = '';
   hideInlineForms();
   renderDialog();
@@ -550,7 +560,7 @@ function resetShiftForm() {
   document.getElementById('shift-form-title').textContent = 'Neuer Dienst';
   document.getElementById('shift-submit').textContent = 'Dienst anlegen';
   document.getElementById('shift-cancel').hidden = true;
-  renderShiftFacBoxes(activeFac && activeFac !== NONE ? [activeFac] : []);
+  renderShiftFacBoxes(facById(activeFac) ? [activeFac] : []);
 }
 
 function renderShifts() {
