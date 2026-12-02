@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2f6fed">
+  <title>Mein Dienstplan</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Dienstplan">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Mein Dienstplan</h1>
+    <nav class="tabs">
+      <button class="tab active" data-view="plan">Kalender</button>
+      <button class="tab" data-view="dienste">Dienste</button>
+      <button class="tab" data-view="einrichtungen">Einrichtungen</button>
+      <button class="tab" data-view="daten" aria-label="Einstellungen" title="Einstellungen"><span class="lbl-long">Einstellungen</span><span class="lbl-short" aria-hidden="true">⚙︎</span></button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- KALENDER -->
+    <section id="view-plan" class="view active">
+      <div class="plan-layout">
+        <!-- Einrichtungen (links) -->
+        <aside class="fac-panel">
+          <div class="panel-head">
+            <h2>Einrichtungen</h2>
+            <button id="side-add-fac" class="secondary small" title="Neue Einrichtung">+ Neu</button>
+          </div>
+          <ul id="fac-side" class="fac-side"></ul>
+          <section class="breakdown" id="breakdown" aria-live="polite">
+            <h3 id="breakdown-title"></h3>
+            <ul id="breakdown-list"></ul>
+          </section>
+          <div class="fac-total" id="fac-total"></div>
+        </aside>
+
+        <!-- Kalender (rechts) -->
+        <section class="cal-panel">
+          <div class="cal-head">
+            <button id="prev-month" class="nav" aria-label="Vorheriger Monat">‹</button>
+            <h2 id="month-label"></h2>
+            <button id="next-month" class="nav" aria-label="Nächster Monat">›</button>
+            <button id="today-btn" class="secondary small">Heute</button>
+            <span class="spacer"></span>
+            <button id="print-btn" class="secondary small">Drucken</button>
+            <button id="csv-btn" class="secondary small">CSV</button>
+          </div>
+          <div class="cal-weekdays">
+            <span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span class="we">Sa</span><span class="we">So</span>
+          </div>
+          <div id="calendar" class="calendar"></div>
+          <p class="hint">Tippe auf einen Tag, um einen Dienst einzutragen. Tippe links auf eine Einrichtung, um ihre Dienste hervorzuheben.</p>
+        </section>
+      </div>
+    </section>
+
+    <!-- DIENSTE -->
+    <section id="view-dienste" class="view">
+      <h2>Meine Dienste</h2>
+      <form id="shift-form" class="card">
+        <h3 id="shift-form-title">Neuer Dienst</h3>
+        <div class="form-grid">
+          <label>Bezeichnung <input name="name" placeholder="z. B. Frühdienst" required></label>
+          <label>Kürzel <input name="short" maxlength="6" placeholder="F" required class="short"></label>
+          <label>Beginn <input name="start" type="time"></label>
+          <label>Ende <input name="end" type="time"></label>
+          <label>Pause (min) <input name="pause" type="number" min="0" step="5" value="30" class="short"></label>
+          <label title="Zählt nur, wenn keine Uhrzeiten eingetragen sind (z. B. Urlaub, Krank)">Stunden ohne Uhrzeit <input name="credit" type="number" min="0" step="0.25" value="0" class="short"></label>
+          <label class="inline-check" title="Am Wochenende und an Feiertagen 0 Stunden"><input name="workdaysOnly" type="checkbox"> nur an Werktagen</label>
+          <label>Farbe <input name="color" type="color" value="#2f9e6b"></label>
+        </div>
+        <fieldset>
+          <legend>Einrichtungen</legend>
+          <div id="shift-fac-boxes" class="checkboxes"></div>
+          <p class="hint">Ohne Einrichtung gilt der Dienst für „Frei / Urlaub / Krank“. Ohne Uhrzeiten zählt er die Stunden aus „Stunden ohne Uhrzeit“ (z. B. Urlaub und Krank je 6 h, Frei 0 h) und gilt nicht als Arbeitsdienst.</p>
+        </fieldset>
+        <div class="form-actions">
+          <button type="submit" id="shift-submit">Dienst anlegen</button>
+          <button type="button" id="shift-cancel" class="secondary" hidden>Abbrechen</button>
+        </div>
+      </form>
+      <ul id="shift-list" class="item-list"></ul>
+    </section>
+
+    <!-- EINRICHTUNGEN -->
+    <section id="view-einrichtungen" class="view">
+      <h2>Einrichtungen</h2>
+      <form id="fac-form" class="row-form">
+        <input name="name" placeholder="Name der Einrichtung" required>
+        <input name="note" placeholder="Station / Adresse (optional)">
+        <input name="color" type="color" value="#2f6fed" aria-label="Farbe">
+        <button type="submit">Hinzufügen</button>
+      </form>
+      <ul id="fac-list" class="item-list"></ul>
+    </section>
+
+    <!-- DATEN -->
+    <section id="view-daten" class="view">
+      <h2>Einstellungen</h2>
+      <div class="card settings">
+        <label>Bundesland (für Feiertage)
+          <select id="state-select"></select>
+        </label>
+        <p class="hint">Urlaub zählt nur an Werktagen (Mo–Fr, keine Feiertage). Krank zählt jeden Tag.</p>
+      </div>
+
+      <h2 style="margin-top:1.5rem">Daten</h2>
+      <p>Alle Daten werden nur lokal in diesem Browser gespeichert. Mache regelmäßig ein Backup.</p>
+      <div class="data-actions">
+        <button id="export-json">Backup herunterladen (JSON)</button>
+        <button id="copy-json" class="secondary">Backup als Text kopieren</button>
+        <label class="button secondary">Backup einspielen
+          <input id="import-json" type="file" accept="application/json" hidden>
+        </label>
+        <button id="reset-all" class="danger">Alles löschen</button>
+      </div>
+      <div class="backup-paste">
+        <label for="backup-text">Backup-Text einfügen (z. B. von einem anderen Gerät)</label>
+        <textarea id="backup-text" rows="3" placeholder="Hier den kopierten Backup-Text einfügen …"></textarea>
+        <button id="import-text" class="secondary">Aus Text einspielen</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Tag-Dialog -->
+  <dialog id="day-dialog">
+    <div class="dlg-head">
+      <h3 id="dlg-title"></h3>
+      <button class="icon close" id="dlg-close" aria-label="Schließen">✕</button>
+    </div>
+
+    <ul id="dlg-entries" class="dlg-entries"></ul>
+
+    <div class="dlg-section">
+      <h4 id="dlg-add-title">Dienst eintragen</h4>
+
+      <div class="dlg-label">1. Einrichtung</div>
+      <div id="dlg-facs" class="chips"></div>
+      <form id="dlg-new-fac" class="inline-form" hidden>
+        <input name="name" placeholder="Name der neuen Einrichtung" required>
+        <input name="color" type="color" value="#2f6fed" aria-label="Farbe">
+        <button type="submit" class="small">Anlegen</button>
+        <button type="button" class="secondary small" data-cancel>Abbrechen</button>
+      </form>
+
+      <div class="dlg-label">2. Dienst</div>
+      <div id="dlg-shifts" class="chips"></div>
+      <form id="dlg-new-shift" class="inline-form grid" hidden>
+        <label>Bezeichnung <input name="name" placeholder="z. B. Frühdienst" required></label>
+        <label>Kürzel <input name="short" maxlength="6" placeholder="F" required class="short"></label>
+        <label>Beginn <input name="start" type="time"></label>
+        <label>Ende <input name="end" type="time"></label>
+        <label>Pause (min) <input name="pause" type="number" min="0" step="5" value="30" class="short"></label>
+          <label title="Zählt nur, wenn keine Uhrzeiten eingetragen sind (z. B. Urlaub, Krank)">Stunden ohne Uhrzeit <input name="credit" type="number" min="0" step="0.25" value="0" class="short"></label>
+          <label class="inline-check" title="Am Wochenende und an Feiertagen 0 Stunden"><input name="workdaysOnly" type="checkbox"> nur an Werktagen</label>
+        <label>Farbe <input name="color" type="color" value="#2f9e6b"></label>
+        <div class="row-actions">
+          <button type="submit" class="small">Dienst anlegen</button>
+          <button type="button" class="secondary small" data-cancel>Abbrechen</button>
+        </div>
+      </form>
+
+      <label class="wb-field" id="dlg-wb-field">Wohnbereich:
+        <input id="dlg-wb" maxlength="12" list="wb-list" placeholder="z. B. A oder 2" autocomplete="off">
+      </label>
+      <datalist id="wb-list"></datalist>
+
+      <div class="dlg-actions">
+        <button id="dlg-save" disabled>Eintragen</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Einrichtung schnell anlegen (aus der Seitenleiste) -->
+  <dialog id="fac-dialog">
+    <form id="fac-quick" method="dialog">
+      <div class="dlg-head"><h3>Neue Einrichtung</h3></div>
+      <div class="inline-form">
+        <input name="name" placeholder="Name der Einrichtung" required>
+        <input name="color" type="color" value="#2f6fed" aria-label="Farbe">
+      </div>
+      <div class="dlg-actions">
+        <button type="button" class="secondary" data-cancel>Abbrechen</button>
+        <button type="submit">Anlegen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Bestätigung -->
+  <dialog id="confirm-dialog" class="confirm">
+    <p id="confirm-text"></p>
+    <div class="dlg-actions">
+      <button type="button" id="confirm-cancel" class="secondary">Abbrechen</button>
+      <button type="button" id="confirm-ok" class="danger">Löschen</button>
+    </div>
+  </dialog>
+
+  <div id="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>
