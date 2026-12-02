@@ -48,7 +48,7 @@ function load() {
 
 function save() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-  catch (e) { alert('Speichern fehlgeschlagen: ' + e.message); }
+  catch (e) { toast('Speichern fehlgeschlagen: ' + e.message); }
 }
 
 let state = migrate(load());
@@ -168,6 +168,34 @@ function toast(msg) {
   t.textContent = msg; t.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+// Eigene Bestätigung (funktioniert auch dort, wo confirm() blockiert ist)
+function askConfirm(message, okLabel = 'Löschen') {
+  const d = document.getElementById('confirm-dialog');
+  document.getElementById('confirm-text').textContent = message;
+  const ok = document.getElementById('confirm-ok');
+  ok.textContent = okLabel;
+  return new Promise((resolve) => {
+    const done = (v) => { d.close(); ok.onclick = null; d.onclose = null; resolve(v); };
+    ok.onclick = () => done(true);
+    document.getElementById('confirm-cancel').onclick = () => done(false);
+    d.onclose = () => resolve(false);
+    d.showModal();
+  });
+}
+
+// Läuft die App eingebettet (z. B. als Seite auf claude.ai)? Dann sind Downloads und Drucken gesperrt.
+const EMBEDDED = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+
+async function copyText(text, msg) {
+  try { await navigator.clipboard.writeText(text); toast(msg); }
+  catch (e) { showText(text); }
+}
+function showText(text) {
+  const ta = document.getElementById('backup-text');
+  ta.value = text; ta.focus(); ta.select();
+  toast('Text markiert – bitte kopieren.');
 }
 
 function stats(entries) {
@@ -337,7 +365,8 @@ document.getElementById('csv-btn').onclick = () => {
       s.start, s.end, s.pause, fmtH(entryHours(e)), e.wb || '']);
   }
   const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
-  download(`dienste-${monthPrefix()}.csv`, '﻿' + csv, 'text/csv');
+  if (EMBEDDED) copyText(csv, 'Dienstliste kopiert (CSV).');
+  else download(`dienste-${monthPrefix()}.csv`, '﻿' + csv, 'text/csv');
 };
 
 /* ---------- Tag-Dialog ---------- */
@@ -538,7 +567,7 @@ function renderShifts() {
   }).join('') || '<li class="meta">Noch keine Dienste.</li>';
 }
 
-shiftForm.addEventListener('submit', (e) => {
+shiftForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = shiftForm;
   const facilityIds = [...document.querySelectorAll('#shift-fac-boxes input:checked')].map((c) => c.value);
@@ -550,7 +579,7 @@ shiftForm.addEventListener('submit', (e) => {
   if (editingShift) {
     const s = shiftById(editingShift);
     const orphaned = state.entries.filter((x) => x.shiftId === s.id && !shiftFits(data, facKey(x)));
-    if (orphaned.length && !confirm(`${orphaned.length} Eintrag/Einträge im Kalender passen nicht mehr zu den gewählten Einrichtungen und werden entfernt. Fortfahren?`)) return;
+    if (orphaned.length && !(await askConfirm(`${orphaned.length} Eintrag/Einträge im Kalender passen nicht mehr zu den gewählten Einrichtungen und werden entfernt.`, 'Trotzdem speichern'))) return;
     state.entries = state.entries.filter((x) => !orphaned.includes(x));
     Object.assign(s, data);
     toast('Dienst gespeichert.');
@@ -563,7 +592,7 @@ shiftForm.addEventListener('submit', (e) => {
 
 document.getElementById('shift-cancel').onclick = () => { resetShiftForm(); renderShifts(); };
 
-document.getElementById('shift-list').addEventListener('click', (e) => {
+document.getElementById('shift-list').addEventListener('click', async (e) => {
   const li = e.target.closest('li[data-id]'); if (!li) return;
   const btn = e.target.closest('button'); if (!btn) return;
   const idx = state.shifts.findIndex((x) => x.id === li.dataset.id);
@@ -585,7 +614,7 @@ document.getElementById('shift-list').addEventListener('click', (e) => {
     return;
   } else if ('del' in btn.dataset) {
     const used = state.entries.filter((x) => x.shiftId === s.id).length;
-    if (!confirm(`Dienst „${s.name}“ löschen?${used ? ` Er ist ${used}× im Kalender eingetragen – diese Einträge werden entfernt.` : ''}`)) return;
+    if (!(await askConfirm(`Dienst „${s.name}“ löschen?${used ? ` Er ist ${used}× im Kalender eingetragen – diese Einträge werden entfernt.` : ''}`))) return;
     state.shifts.splice(idx, 1);
     state.entries = state.entries.filter((x) => x.shiftId !== s.id);
     if (editingShift === s.id) resetShiftForm();
@@ -624,13 +653,13 @@ document.getElementById('fac-list').addEventListener('change', (e) => {
   save();
 });
 
-document.getElementById('fac-list').addEventListener('click', (e) => {
+document.getElementById('fac-list').addEventListener('click', async (e) => {
   const li = e.target.closest('li[data-id]'); if (!li) return;
   const btn = e.target.closest('button'); if (!btn) return;
   const idx = state.facilities.findIndex((x) => x.id === li.dataset.id);
   if ('del' in btn.dataset) {
     const fac = state.facilities[idx];
-    if (!confirm(`Einrichtung „${fac.name}“ löschen? Alle Kalender-Einträge dort werden entfernt.`)) return;
+    if (!(await askConfirm(`Einrichtung „${fac.name}“ löschen? Alle Kalender-Einträge dort werden entfernt.`))) return;
     state.facilities.splice(idx, 1);
     state.entries = state.entries.filter((x) => x.facilityId !== fac.id);
     for (const s of state.shifts) s.facilityIds = s.facilityIds.filter((id) => id !== fac.id);
@@ -650,24 +679,34 @@ function download(name, content, type) {
 
 document.getElementById('export-json').onclick = () =>
   download(`dienstplan-backup-${iso(new Date())}.json`, JSON.stringify(state, null, 2), 'application/json');
+document.getElementById('copy-json').onclick = () => copyText(JSON.stringify(state), 'Backup kopiert. Füge es z. B. in eine Notiz ein.');
 
-document.getElementById('import-json').addEventListener('change', async (e) => {
-  const file = e.target.files[0]; if (!file) return;
+async function importBackup(text) {
   try {
-    const data = JSON.parse(await file.text());
+    const data = JSON.parse(text);
     if (!Array.isArray(data.facilities) || !Array.isArray(data.shifts) || !Array.isArray(data.entries)) {
-      throw new Error('Unbekanntes Format');
+      throw new Error('Das ist kein Dienstplan-Backup.');
     }
-    if (!confirm('Aktuelle Daten durch das Backup ersetzen?')) return;
-    state = data; save(); render();
+    if (!(await askConfirm('Aktuelle Daten durch das Backup ersetzen?', 'Ersetzen'))) return;
+    state = migrate(data); save(); render();
     toast('Backup eingespielt.');
   } catch (err) {
-    alert('Import fehlgeschlagen: ' + err.message);
-  } finally { e.target.value = ''; }
+    toast('Import fehlgeschlagen: ' + (err instanceof SyntaxError ? 'Text ist kein gültiges Backup.' : err.message));
+  }
+}
+document.getElementById('import-json').addEventListener('change', async (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  await importBackup(await file.text());
+  e.target.value = '';
 });
+document.getElementById('import-text').onclick = () => {
+  const t = document.getElementById('backup-text').value.trim();
+  if (!t) { toast('Füge zuerst den Backup-Text ins Feld ein.'); return; }
+  importBackup(t);
+};
 
-document.getElementById('reset-all').onclick = () => {
-  if (!confirm('Wirklich ALLE Daten löschen? Das kann nicht rückgängig gemacht werden.')) return;
+document.getElementById('reset-all').onclick = async () => {
+  if (!(await askConfirm('Wirklich ALLE Daten löschen? Das kann nicht rückgängig gemacht werden.', 'Alles löschen'))) return;
   state = defaultState(); activeFac = null; save(); render();
 };
 
@@ -681,6 +720,12 @@ stateSel.addEventListener('change', () => {
 });
 
 /* ---------- Start ---------- */
+
+if (EMBEDDED) {
+  document.getElementById('print-btn').hidden = true;
+  document.getElementById('export-json').hidden = true;
+  document.getElementById('csv-btn').textContent = 'CSV kopieren';
+}
 
 function render() {
   state = migrate(state);
