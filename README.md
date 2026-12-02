@@ -9,19 +9,22 @@ Läuft komplett im Browser – ohne Server, ohne Installation.
 
 ## So funktioniert's
 
-1. **Einrichtungen** anlegen (Name, optional Station/Adresse, Farbe).
-2. **Dienste** anlegen: Bezeichnung, Kürzel, Beginn, Ende, Pause, Farbe und die Einrichtungen, in denen es diesen Dienst gibt.
-   Dienste ohne Einrichtung (z. B. Frei, Urlaub, Krank) landen in der Zeile „Sonstiges“.
-3. Im **Plan** eine Einrichtung wählen (oben oder per Klick auf den Zeilennamen):
-   die Zeile wird hervorgehoben und nur die Dienste dieser Einrichtung leuchten auf.
-   Dienst wählen und auf die Tage klicken (oder mit gedrückter Maus ziehen).
+- **Links** stehen deine Einrichtungen (scrollbar), jeweils mit Stunden und Anzahl der Dienste im Monat.
+  Darunter die **Gesamtstunden** über alle Einrichtungen.
+- **Rechts** ist ein normaler Monatskalender (Mo–So). Wischen oder Pfeile wechseln den Monat.
+- **Tag antippen** → Einrichtung wählen → Dienst wählen → *Eintragen*.
+  Fehlt die Einrichtung oder der Dienst, direkt im Fenster mit „+ Neue Einrichtung“ / „+ Neuer Dienst“ anlegen
+  (Bezeichnung, Kürzel, Zeiten, Pause, Farbe). Vorhandene Einträge eines Tages lassen sich dort löschen.
+- **Einrichtung links antippen** → ihre Dienste im Kalender leuchten auf, alle anderen verblassen.
+  Nochmal antippen oder „Alle anzeigen“ hebt die Auswahl auf.
+- Unter **Dienste** und **Einrichtungen** kannst du alles verwalten (bearbeiten, sortieren, löschen,
+  einem Dienst mehrere Einrichtungen zuordnen).
 
 ## Weitere Funktionen
 
-- Stunden und Anzahl Dienste pro Einrichtung und gesamt im Monat
 - Nachtdienste über Mitternacht werden korrekt berechnet
-- Warnung im Tageskopf, wenn an einem Tag mehrere Dienste eingetragen sind
-- Drucken (Querformat), CSV-Export als chronologische Liste (Datum, Einrichtung, Dienst, Zeiten, Stunden)
+- Rote Markierung am Tag, wenn mehrere Dienste eingetragen sind
+- Drucken (Querformat), CSV-Export als Dienstliste (Datum, Einrichtung, Dienst, Zeiten, Stunden)
 - JSON-Backup und -Import
 
 ## Daten

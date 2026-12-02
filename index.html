@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2f6fed">
   <title>Mein Dienstplan</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -10,7 +11,7 @@
   <header class="topbar">
     <h1>Mein Dienstplan</h1>
     <nav class="tabs">
-      <button class="tab active" data-view="plan">Plan</button>
+      <button class="tab active" data-view="plan">Kalender</button>
       <button class="tab" data-view="dienste">Dienste</button>
       <button class="tab" data-view="einrichtungen">Einrichtungen</button>
       <button class="tab" data-view="daten">Daten</button>
@@ -18,36 +19,36 @@
   </header>
 
   <main>
-    <!-- PLAN -->
+    <!-- KALENDER -->
     <section id="view-plan" class="view active">
-      <div class="plan-toolbar">
-        <div class="month-nav">
-          <button id="prev-month" aria-label="Vorheriger Monat">‹</button>
-          <h2 id="month-label"></h2>
-          <button id="next-month" aria-label="Nächster Monat">›</button>
-          <button id="today-btn" class="secondary">Heute</button>
-        </div>
-        <div class="actions">
-          <button id="print-btn" class="secondary">Drucken</button>
-          <button id="csv-btn" class="secondary">CSV-Export</button>
-        </div>
-      </div>
+      <div class="plan-layout">
+        <!-- Einrichtungen (links) -->
+        <aside class="fac-panel">
+          <div class="panel-head">
+            <h2>Einrichtungen</h2>
+            <button id="side-add-fac" class="secondary small" title="Neue Einrichtung">+ Neu</button>
+          </div>
+          <ul id="fac-side" class="fac-side"></ul>
+          <div class="fac-total" id="fac-total"></div>
+        </aside>
 
-      <div class="picker">
-        <span class="label">Einrichtung</span>
-        <div id="fac-chips" class="chips"></div>
-      </div>
-      <div class="picker">
-        <span class="label">Dienst</span>
-        <div id="brushes" class="chips"></div>
-      </div>
-      <p class="hint" id="plan-hint"></p>
-
-      <div class="table-wrap">
-        <table id="plan-table"></table>
-      </div>
-      <div id="plan-empty" class="empty-hint" hidden>
-        Lege zuerst unter <b>Einrichtungen</b> deine Einrichtungen und unter <b>Dienste</b> deine Dienste an.
+        <!-- Kalender (rechts) -->
+        <section class="cal-panel">
+          <div class="cal-head">
+            <button id="prev-month" class="nav" aria-label="Vorheriger Monat">‹</button>
+            <h2 id="month-label"></h2>
+            <button id="next-month" class="nav" aria-label="Nächster Monat">›</button>
+            <button id="today-btn" class="secondary small">Heute</button>
+            <span class="spacer"></span>
+            <button id="print-btn" class="secondary small">Drucken</button>
+            <button id="csv-btn" class="secondary small">CSV</button>
+          </div>
+          <div class="cal-weekdays">
+            <span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span class="we">Sa</span><span class="we">So</span>
+          </div>
+          <div id="calendar" class="calendar"></div>
+          <p class="hint">Tippe auf einen Tag, um einen Dienst einzutragen. Tippe links auf eine Einrichtung, um ihre Dienste hervorzuheben.</p>
+        </section>
       </div>
     </section>
 
@@ -67,7 +68,7 @@
         <fieldset>
           <legend>Einrichtungen</legend>
           <div id="shift-fac-boxes" class="checkboxes"></div>
-          <p class="hint">Ohne Einrichtung gilt der Dienst als „Sonstiges“, z. B. für Frei, Urlaub oder Krank. Ohne Uhrzeiten zählt er 0 Stunden.</p>
+          <p class="hint">Ohne Einrichtung gilt der Dienst für „Frei / Urlaub / Krank“. Ohne Uhrzeiten zählt er 0 Stunden.</p>
         </fieldset>
         <div class="form-actions">
           <button type="submit" id="shift-submit">Dienst anlegen</button>
@@ -102,6 +103,63 @@
       </div>
     </section>
   </main>
+
+  <!-- Tag-Dialog -->
+  <dialog id="day-dialog">
+    <div class="dlg-head">
+      <h3 id="dlg-title"></h3>
+      <button class="icon close" id="dlg-close" aria-label="Schließen">✕</button>
+    </div>
+
+    <ul id="dlg-entries" class="dlg-entries"></ul>
+
+    <div class="dlg-section">
+      <h4 id="dlg-add-title">Dienst eintragen</h4>
+
+      <div class="dlg-label">1. Einrichtung</div>
+      <div id="dlg-facs" class="chips"></div>
+      <form id="dlg-new-fac" class="inline-form" hidden>
+        <input name="name" placeholder="Name der neuen Einrichtung" required>
+        <input name="color" type="color" value="#2f6fed" aria-label="Farbe">
+        <button type="submit" class="small">Anlegen</button>
+        <button type="button" class="secondary small" data-cancel>Abbrechen</button>
+      </form>
+
+      <div class="dlg-label">2. Dienst</div>
+      <div id="dlg-shifts" class="chips"></div>
+      <form id="dlg-new-shift" class="inline-form grid" hidden>
+        <label>Bezeichnung <input name="name" placeholder="z. B. Frühdienst" required></label>
+        <label>Kürzel <input name="short" maxlength="3" placeholder="F" required class="short"></label>
+        <label>Beginn <input name="start" type="time"></label>
+        <label>Ende <input name="end" type="time"></label>
+        <label>Pause (min) <input name="pause" type="number" min="0" step="5" value="30" class="short"></label>
+        <label>Farbe <input name="color" type="color" value="#2f9e6b"></label>
+        <div class="row-actions">
+          <button type="submit" class="small">Dienst anlegen</button>
+          <button type="button" class="secondary small" data-cancel>Abbrechen</button>
+        </div>
+      </form>
+
+      <div class="dlg-actions">
+        <button id="dlg-save" disabled>Eintragen</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Einrichtung schnell anlegen (aus der Seitenleiste) -->
+  <dialog id="fac-dialog">
+    <form id="fac-quick" method="dialog">
+      <div class="dlg-head"><h3>Neue Einrichtung</h3></div>
+      <div class="inline-form">
+        <input name="name" placeholder="Name der Einrichtung" required>
+        <input name="color" type="color" value="#2f6fed" aria-label="Farbe">
+      </div>
+      <div class="dlg-actions">
+        <button type="button" class="secondary" data-cancel>Abbrechen</button>
+        <button type="submit">Anlegen</button>
+      </div>
+    </form>
+  </dialog>
 
   <div id="toast" role="status"></div>
   <script src="app.js"></script>

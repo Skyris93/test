@@ -2,9 +2,11 @@
 
 /* ---------- Daten & Speicherung ---------- */
 
-const STORAGE_KEY = 'dienstplan.v2';
-const NONE = '_'; // Zeile "Sonstiges" für Dienste ohne Einrichtung
+const STORAGE_KEY = 'dienstplan.v3';
+const NONE = '_'; // "Frei / Urlaub / Krank" – Dienste ohne Einrichtung
+const NONE_LABEL = 'Frei / Urlaub / Krank';
 const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const WEEKDAYS_LONG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli',
   'August', 'September', 'Oktober', 'November', 'Dezember'];
 
@@ -12,15 +14,15 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 
 function defaultState() {
   return {
-    version: 2,
+    version: 3,
     facilities: [],
     shifts: [
       { id: uid(), name: 'Frei', short: '–', start: '', end: '', pause: 0, color: '#8a93a6', facilityIds: [] },
       { id: uid(), name: 'Urlaub', short: 'U', start: '', end: '', pause: 0, color: '#1f8fbf', facilityIds: [] },
       { id: uid(), name: 'Krank', short: 'K', start: '', end: '', pause: 0, color: '#d14b4b', facilityIds: [] },
     ],
-    // Schlüssel: "<einrichtungId|_>|<YYYY-MM-DD>" -> dienstId
-    entries: {},
+    // { id, date: 'YYYY-MM-DD', facilityId: <id> | null, shiftId }
+    entries: [],
   };
 }
 
@@ -28,6 +30,18 @@ function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return JSON.parse(raw);
+    // Daten der Vorversion übernehmen
+    const old = localStorage.getItem('dienstplan.v2');
+    if (old) {
+      const o = JSON.parse(old);
+      return {
+        version: 3, facilities: o.facilities, shifts: o.shifts,
+        entries: Object.entries(o.entries || {}).map(([k, shiftId]) => {
+          const [fac, date] = k.split('|');
+          return { id: uid(), date, facilityId: fac === NONE ? null : fac, shiftId };
+        }),
+      };
+    }
   } catch (e) { /* Standard verwenden */ }
   return defaultState();
 }
@@ -39,19 +53,22 @@ function save() {
 
 let state = load();
 let current = new Date(); current.setDate(1);
-let activeFac = null;   // null = alle, NONE = Sonstiges, sonst Einrichtungs-ID
-let brush = null;       // Dienst-ID, 'erase' oder null
+let activeFac = null;      // in der Seitenleiste gewählte Einrichtung (ID oder NONE)
 let editingShift = null;
 
 /* ---------- Hilfsfunktionen ---------- */
 
 const pad = (n) => String(n).padStart(2, '0');
 const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const key = (facId, date) => `${facId}|${date}`;
+const parseIso = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const shiftById = (id) => state.shifts.find((s) => s.id === id);
 const facById = (id) => state.facilities.find((f) => f.id === id);
+const facKey = (e) => e.facilityId ?? NONE;
+const facName = (id) => (id === NONE || id == null ? NONE_LABEL : facById(id)?.name ?? '?');
+const facColor = (id) => (id === NONE || id == null ? '#8a93a6' : facById(id)?.color ?? '#8a93a6');
 const fmtH = (h) => (Math.round(h * 100) / 100).toLocaleString('de-DE');
-const facName = (id) => (id === NONE ? 'Sonstiges' : facById(id)?.name ?? '?');
+const monthPrefix = () => `${current.getFullYear()}-${pad(current.getMonth() + 1)}`;
+const monthEntries = () => state.entries.filter((e) => e.date.startsWith(monthPrefix()));
 
 function shiftHours(s) {
   if (!s || !s.start || !s.end) return 0;
@@ -62,22 +79,9 @@ function shiftHours(s) {
   return Math.max(0, mins - (Number(s.pause) || 0)) / 60;
 }
 
-// Gehört der Dienst zu dieser Zeile (Einrichtung oder Sonstiges)?
 function shiftFits(s, facId) {
   if (!s) return false;
   return facId === NONE ? s.facilityIds.length === 0 : s.facilityIds.includes(facId);
-}
-
-function rows() {
-  const r = state.facilities.map((f) => f.id);
-  if (state.shifts.some((s) => s.facilityIds.length === 0)) r.push(NONE);
-  return r;
-}
-
-function daysInMonth(d) {
-  const y = d.getFullYear(), m = d.getMonth();
-  const n = new Date(y, m + 1, 0).getDate();
-  return Array.from({ length: n }, (_, i) => new Date(y, m, i + 1));
 }
 
 function escapeHtml(s) {
@@ -92,8 +96,18 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
-function cellHtml(s) {
-  return s ? `<span style="background:${s.color}" title="${escapeHtml(s.name)}">${escapeHtml(s.short)}</span>` : '';
+function stats(entries) {
+  let hours = 0, count = 0;
+  for (const e of entries) {
+    const h = shiftHours(shiftById(e.shiftId));
+    hours += h; if (h > 0) count++;
+  }
+  return { hours, count };
+}
+
+function sortEntries(list) {
+  return list.slice().sort((a, b) =>
+    (shiftById(a.shiftId)?.start || '99').localeCompare(shiftById(b.shiftId)?.start || '99'));
 }
 
 /* ---------- Tabs ---------- */
@@ -107,183 +121,270 @@ document.querySelectorAll('.tab').forEach((btn) => {
   });
 });
 
-/* ---------- Auswahl: Einrichtung & Dienst ---------- */
+/* ---------- Seitenleiste: Einrichtungen ---------- */
 
-function setActiveFac(facId) {
-  activeFac = facId;
-  // Passt der gewählte Dienst nicht zur Einrichtung, den ersten passenden wählen
-  if (activeFac && brush !== 'erase' && !shiftFits(shiftById(brush), activeFac)) {
-    brush = state.shifts.find((s) => shiftFits(s, activeFac))?.id ?? null;
-  }
-  renderPickers();
+function renderSidebar() {
+  const entries = monthEntries();
+  const ids = state.facilities.map((f) => f.id);
+  if (entries.some((e) => e.facilityId == null)) ids.push(NONE);
+  if (activeFac && !ids.includes(activeFac)) activeFac = null;
+
+  const list = document.getElementById('fac-side');
+  list.innerHTML = ids.map((id) => {
+    const mine = entries.filter((e) => facKey(e) === id);
+    const { hours, count } = stats(mine);
+    const f = facById(id);
+    const sub = id === NONE
+      ? `${mine.length} Tag${mine.length === 1 ? '' : 'e'}`
+      : `<b>${fmtH(hours)} h</b> · ${count} Dienst${count === 1 ? '' : 'e'}`;
+    return `<li>
+      <button class="fac-item ${activeFac === id ? 'active' : ''} ${activeFac && activeFac !== id ? 'faded' : ''}"
+        data-fac="${id}" style="--fc:${facColor(id)}">
+        <i class="dot"></i>
+        <span class="fac-text">
+          <span class="fac-name">${escapeHtml(facName(id))}</span>
+          ${f?.note ? `<span class="fac-note">${escapeHtml(f.note)}</span>` : ''}
+        </span>
+        <span class="fac-stats">${sub}</span>
+      </button></li>`;
+  }).join('') || '<li class="empty">Noch keine Einrichtungen.<br>Tippe auf „+ Neu“.</li>';
+
+  const total = stats(entries);
+  const split = state.facilities.filter((f) => entries.some((e) => e.facilityId === f.id)).length;
+  document.getElementById('fac-total').innerHTML = `
+    <span>Gesamt ${MONTHS[current.getMonth()]}</span>
+    <b>${fmtH(total.hours)} h</b>
+    <small>${total.count} Dienst${total.count === 1 ? '' : 'e'}${split > 1 ? ` in ${split} Einrichtungen` : ''}</small>
+    ${activeFac ? '<button class="link" id="show-all">Alle anzeigen</button>' : ''}`;
+  document.getElementById('show-all')?.addEventListener('click', () => { activeFac = null; renderPlan(); });
+}
+
+document.getElementById('fac-side').addEventListener('click', (e) => {
+  const btn = e.target.closest('.fac-item'); if (!btn) return;
+  activeFac = activeFac === btn.dataset.fac ? null : btn.dataset.fac;
   renderPlan();
-}
+});
 
-function renderPickers() {
-  if (activeFac && !rows().includes(activeFac)) activeFac = null;
-  if (brush && brush !== 'erase' && !shiftById(brush)) brush = null;
+/* ---------- Kalender ---------- */
 
-  const facEl = document.getElementById('fac-chips');
-  facEl.innerHTML =
-    `<button class="chip ${activeFac === null ? 'active' : ''}" data-fac="">Alle</button>` +
-    rows().map((id) => {
-      const f = facById(id);
-      const color = f?.color ?? '#8a93a6';
-      return `<button class="chip ${activeFac === id ? 'active' : ''}" data-fac="${id}">
-        <i class="dot" style="background:${color}"></i>${escapeHtml(facName(id))}</button>`;
-    }).join('');
-  facEl.querySelectorAll('.chip').forEach((b) =>
-    b.addEventListener('click', () => setActiveFac(b.dataset.fac || null)));
-
-  document.body.classList.toggle('fac-selected', activeFac !== null);
-  const brushEl = document.getElementById('brushes');
-  brushEl.innerHTML = state.shifts.map((s) => {
-    const lit = activeFac ? shiftFits(s, activeFac) : true;
-    const times = s.start && s.end ? ` <small>${s.start}–${s.end}</small>` : '';
-    return `<button class="brush ${brush === s.id ? 'active' : ''} ${lit ? 'lit' : 'dim'}"
-      data-id="${s.id}" style="--c:${s.color}" ${lit ? '' : 'disabled'}
-      title="${escapeHtml(s.name)}">${escapeHtml(s.short)} · ${escapeHtml(s.name)}${times}</button>`;
-  }).join('') +
-    `<button class="brush eraser ${brush === 'erase' ? 'active' : ''}" data-id="erase">Leeren</button>`;
-  brushEl.querySelectorAll('.brush').forEach((b) =>
-    b.addEventListener('click', () => { brush = b.dataset.id; renderPickers(); }));
-
-  const hint = document.getElementById('plan-hint');
-  const b = shiftById(brush);
-  if (brush === 'erase') hint.textContent = 'Klicke auf einen Eintrag, um ihn zu entfernen.';
-  else if (b) hint.textContent = `„${b.name}“ gewählt – klicke in der passenden Zeile auf die Tage.`;
-  else hint.textContent = 'Wähle eine Einrichtung und einen Dienst, dann klicke auf die Tage.';
-}
-
-/* ---------- Plan ---------- */
-
-function renderPlan() {
-  const days = daysInMonth(current);
-  const todayIso = iso(new Date());
-  const rowIds = rows();
+function renderCalendar() {
   document.getElementById('month-label').textContent = `${MONTHS[current.getMonth()]} ${current.getFullYear()}`;
-  const empty = state.facilities.length === 0;
-  document.getElementById('plan-empty').hidden = !empty;
+  const y = current.getFullYear(), m = current.getMonth();
+  const n = new Date(y, m + 1, 0).getDate();
+  const lead = (new Date(y, m, 1).getDay() + 6) % 7; // Montag = 0
+  const todayIso = iso(new Date());
 
-  // Tage mit mehr als einem Arbeitsdienst markieren
-  const workCount = {};
-  for (const [k, sid] of Object.entries(state.entries)) {
-    if (shiftHours(shiftById(sid)) > 0) {
-      const date = k.split('|')[1];
-      workCount[date] = (workCount[date] || 0) + 1;
-    }
+  const byDate = {};
+  for (const e of monthEntries()) (byDate[e.date] ||= []).push(e);
+
+  let html = '';
+  for (let i = 0; i < lead; i++) html += '<div class="day blank"></div>';
+  for (let d = 1; d <= n; d++) {
+    const date = `${y}-${pad(m + 1)}-${pad(d)}`;
+    const wd = new Date(y, m, d).getDay();
+    const list = sortEntries(byDate[date] || []);
+    const hit = activeFac && list.some((e) => facKey(e) === activeFac);
+    const working = list.filter((e) => shiftHours(shiftById(e.shiftId)) > 0).length;
+    const cls = ['day'];
+    if (wd === 0 || wd === 6) cls.push('weekend');
+    if (date === todayIso) cls.push('today');
+    if (hit) cls.push('hit');
+    if (activeFac && list.length && !hit) cls.push('faded');
+    if (working > 1) cls.push('conflict');
+
+    const pills = list.map((e) => {
+      const s = shiftById(e.shiftId); if (!s) return '';
+      const match = !activeFac || facKey(e) === activeFac;
+      const times = s.start && s.end ? `<span class="t">${s.start}–${s.end}</span>` : '';
+      return `<span class="pill ${match ? '' : 'dim'}" style="--c:${s.color};--fc:${facColor(e.facilityId)}"
+        title="${escapeHtml(`${s.name} · ${facName(e.facilityId)}`)}">
+        <i class="fdot"></i><b>${escapeHtml(s.short)}</b>${times}</span>`;
+    }).join('');
+
+    html += `<button class="${cls.join(' ')}" data-date="${date}" style="--fc:${facColor(activeFac)}"
+      ${working > 1 ? 'title="Mehrere Dienste an diesem Tag"' : ''}>
+      <span class="num">${d}</span><span class="pills">${pills}</span></button>`;
   }
-
-  const dayClass = (d) => {
-    const c = [];
-    if (d.getDay() === 0 || d.getDay() === 6) c.push('weekend');
-    if (iso(d) === todayIso) c.push('today');
-    return c.join(' ');
-  };
-
-  let html = '<thead><tr><th class="name">Einrichtung</th>';
-  for (const d of days) {
-    const date = iso(d);
-    const conflict = workCount[date] > 1;
-    html += `<th class="day ${dayClass(d)} ${conflict ? 'conflict' : ''}"
-      ${conflict ? 'title="Mehrere Dienste an diesem Tag"' : ''}>${d.getDate()}<small>${WEEKDAYS[d.getDay()]}</small></th>`;
-  }
-  html += '<th class="sum">Stunden</th></tr></thead><tbody>';
-
-  let grand = 0, grandCount = 0;
-  for (const facId of rowIds) {
-    const f = facById(facId);
-    let total = 0, count = 0;
-    const rowCls = activeFac === null ? '' : activeFac === facId ? 'row-active' : 'row-dim';
-    html += `<tr class="${rowCls}"><th class="name" data-fac="${facId}" scope="row">
-      <i class="dot" style="background:${f?.color ?? '#8a93a6'}"></i>${escapeHtml(facName(facId))}</th>`;
-    for (const d of days) {
-      const date = iso(d);
-      const s = shiftById(state.entries[key(facId, date)]);
-      if (s) { total += shiftHours(s); if (shiftHours(s) > 0) count++; }
-      html += `<td class="cell ${dayClass(d)}" data-fac="${facId}" data-date="${date}">${cellHtml(s)}</td>`;
-    }
-    grand += total; grandCount += count;
-    html += `<td class="sum">${fmtH(total)} h${count ? ` <small>(${count})</small>` : ''}</td></tr>`;
-  }
-  html += '</tbody>';
-  html += `<tfoot><tr><th class="name">Gesamt</th><td colspan="${days.length}"></td>
-    <td class="sum"><b>${fmtH(grand)} h</b> <small>(${grandCount} Dienste)</small></td></tr></tfoot>`;
-
-  document.getElementById('plan-table').innerHTML = empty && rowIds.length === 0 ? '' : html;
+  const trail = (7 - ((lead + n) % 7)) % 7;
+  for (let i = 0; i < trail; i++) html += '<div class="day blank"></div>';
+  document.getElementById('calendar').innerHTML = html;
 }
 
-function paint(cell) {
-  if (!cell || !cell.classList.contains('cell')) return false;
-  const facId = cell.dataset.fac, date = cell.dataset.date;
-  const k = key(facId, date);
-  if (brush === 'erase') {
-    delete state.entries[k];
-  } else {
-    const s = shiftById(brush);
-    if (!s) { setActiveFac(facId); toast(`Wähle einen Dienst für ${facName(facId)}.`); return false; }
-    if (!shiftFits(s, facId)) {
-      toast(`„${s.name}“ ist ${facId === NONE ? 'einer Einrichtung zugeordnet' : `nicht für ${facName(facId)} angelegt`}.`);
-      return false;
-    }
-    state.entries[k] = s.id;
-  }
-  cell.innerHTML = cellHtml(shiftById(state.entries[k]));
-  return true;
-}
+document.getElementById('calendar').addEventListener('click', (e) => {
+  const day = e.target.closest('button.day');
+  if (day) openDay(day.dataset.date);
+});
 
-// Klick oder Ziehen mit gedrückter Maus
-const planTable = document.getElementById('plan-table');
-let painting = false, changed = false;
-planTable.addEventListener('mousedown', (e) => {
-  const head = e.target.closest('th.name[data-fac]');
-  if (head) { setActiveFac(activeFac === head.dataset.fac ? null : head.dataset.fac); return; }
-  const cell = e.target.closest('td.cell');
-  if (!cell) return;
-  e.preventDefault();
-  painting = true;
-  changed = paint(cell) || changed;
-});
-planTable.addEventListener('mouseover', (e) => {
-  if (painting) changed = paint(e.target.closest('td.cell')) || changed;
-});
-window.addEventListener('mouseup', () => {
-  if (!painting) return;
-  painting = false;
-  if (changed) { save(); renderPlan(); }
-  changed = false;
-});
-planTable.addEventListener('touchend', (e) => {
-  const head = e.target.closest('th.name[data-fac]');
-  if (head) { e.preventDefault(); setActiveFac(activeFac === head.dataset.fac ? null : head.dataset.fac); return; }
-  const cell = e.target.closest('td.cell');
-  if (!cell) return;
-  e.preventDefault();
-  if (paint(cell)) { save(); renderPlan(); }
-});
+function renderPlan() { renderSidebar(); renderCalendar(); }
 
 document.getElementById('prev-month').onclick = () => { current.setMonth(current.getMonth() - 1); renderPlan(); };
 document.getElementById('next-month').onclick = () => { current.setMonth(current.getMonth() + 1); renderPlan(); };
 document.getElementById('today-btn').onclick = () => { current = new Date(); current.setDate(1); renderPlan(); };
 document.getElementById('print-btn').onclick = () => window.print();
 
-// CSV: chronologische Liste aller Dienste des Monats (gut als Stundennachweis)
-document.getElementById('csv-btn').onclick = () => {
-  const rowsOut = [['Datum', 'Tag', 'Einrichtung', 'Dienst', 'Beginn', 'Ende', 'Pause (min)', 'Stunden']];
-  for (const d of daysInMonth(current)) {
-    const date = iso(d);
-    for (const facId of rows()) {
-      const s = shiftById(state.entries[key(facId, date)]);
-      if (!s) continue;
-      rowsOut.push([d.toLocaleDateString('de-DE'), WEEKDAYS[d.getDay()], facName(facId), s.name,
-        s.start, s.end, s.pause, fmtH(shiftHours(s))]);
+// Wischen links/rechts wechselt den Monat
+(() => {
+  const cal = document.getElementById('calendar');
+  let x0 = null, y0 = null;
+  cal.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  cal.addEventListener('touchend', (e) => {
+    if (x0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      current.setMonth(current.getMonth() + (dx < 0 ? 1 : -1)); renderPlan();
     }
+    x0 = null;
+  });
+})();
+
+// CSV: chronologische Liste aller Dienste des Monats
+document.getElementById('csv-btn').onclick = () => {
+  const rows = [['Datum', 'Tag', 'Einrichtung', 'Dienst', 'Beginn', 'Ende', 'Pause (min)', 'Stunden']];
+  const list = monthEntries().sort((a, b) => a.date.localeCompare(b.date));
+  for (const e of list) {
+    const s = shiftById(e.shiftId); if (!s) continue;
+    const d = parseIso(e.date);
+    rows.push([d.toLocaleDateString('de-DE'), WEEKDAYS[d.getDay()], facName(e.facilityId), s.name,
+      s.start, s.end, s.pause, fmtH(shiftHours(s))]);
   }
-  const csv = rowsOut.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
-  download(`dienste-${current.getFullYear()}-${pad(current.getMonth() + 1)}.csv`, '﻿' + csv, 'text/csv');
+  const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  download(`dienste-${monthPrefix()}.csv`, '﻿' + csv, 'text/csv');
 };
 
-/* ---------- Dienste ---------- */
+/* ---------- Tag-Dialog ---------- */
+
+const dlg = document.getElementById('day-dialog');
+let dlgDate = null, dlgFac = null, dlgShift = null;
+
+function openDay(date) {
+  dlgDate = date;
+  dlgFac = activeFac;
+  dlgShift = null;
+  hideInlineForms();
+  renderDialog();
+  dlg.showModal();
+}
+
+function hideInlineForms() {
+  document.getElementById('dlg-new-fac').hidden = true;
+  document.getElementById('dlg-new-shift').hidden = true;
+}
+
+function renderDialog() {
+  const d = parseIso(dlgDate);
+  document.getElementById('dlg-title').textContent =
+    `${WEEKDAYS_LONG[d.getDay()]}, ${d.getDate()}. ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+
+  // vorhandene Einträge
+  const list = sortEntries(state.entries.filter((e) => e.date === dlgDate));
+  document.getElementById('dlg-entries').innerHTML = list.map((e) => {
+    const s = shiftById(e.shiftId); if (!s) return '';
+    const times = s.start && s.end ? `${s.start}–${s.end} · ${fmtH(shiftHours(s))} h` : '';
+    return `<li>
+      <span class="swatch" style="background:${s.color}">${escapeHtml(s.short)}</span>
+      <span class="grow"><b>${escapeHtml(s.name)}</b><br>
+        <span class="meta"><i class="dot" style="background:${facColor(e.facilityId)}"></i>${escapeHtml(facName(e.facilityId))}${times ? ' · ' + times : ''}</span></span>
+      <button class="icon" data-del="${e.id}" title="Eintrag löschen">🗑</button>
+    </li>`;
+  }).join('');
+  document.getElementById('dlg-add-title').textContent = list.length ? 'Weiteren Dienst eintragen' : 'Dienst eintragen';
+
+  // Einrichtungen
+  const facIds = [...state.facilities.map((f) => f.id), NONE];
+  document.getElementById('dlg-facs').innerHTML = facIds.map((id) =>
+    `<button class="chip ${dlgFac === id ? 'active' : ''}" data-fac="${id}">
+      <i class="dot" style="background:${facColor(id)}"></i>${escapeHtml(facName(id))}</button>`).join('') +
+    '<button class="chip add" data-new-fac>+ Neue Einrichtung</button>';
+
+  // Dienste der gewählten Einrichtung
+  const shiftsEl = document.getElementById('dlg-shifts');
+  if (!dlgFac) {
+    shiftsEl.innerHTML = '<span class="hint">Wähle zuerst eine Einrichtung.</span>';
+  } else {
+    const fitting = state.shifts.filter((s) => shiftFits(s, dlgFac));
+    if (dlgShift && !fitting.some((s) => s.id === dlgShift)) dlgShift = null;
+    if (!dlgShift && fitting.length === 1) dlgShift = fitting[0].id;
+    shiftsEl.innerHTML = fitting.map((s) => {
+      const times = s.start && s.end ? ` <small>${s.start}–${s.end}</small>` : '';
+      return `<button class="brush ${dlgShift === s.id ? 'active' : ''}" data-shift="${s.id}" style="--c:${s.color}">
+        ${escapeHtml(s.short)} · ${escapeHtml(s.name)}${times}</button>`;
+    }).join('') + '<button class="chip add" data-new-shift>+ Neuer Dienst</button>';
+  }
+  document.getElementById('dlg-save').disabled = !(dlgFac && dlgShift);
+}
+
+dlg.addEventListener('click', (e) => {
+  if (e.target === dlg) { dlg.close(); return; } // Klick auf den Hintergrund
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.del) {
+    state.entries = state.entries.filter((x) => x.id !== t.dataset.del);
+    save(); renderDialog(); renderPlan();
+  } else if (t.dataset.fac) {
+    dlgFac = t.dataset.fac; dlgShift = null; hideInlineForms(); renderDialog();
+  } else if ('newFac' in t.dataset) {
+    const f = document.getElementById('dlg-new-fac');
+    f.hidden = false; f.name.focus();
+  } else if (t.dataset.shift) {
+    dlgShift = t.dataset.shift; renderDialog();
+  } else if ('newShift' in t.dataset) {
+    const f = document.getElementById('dlg-new-shift');
+    f.hidden = false; f.name.focus();
+  } else if ('cancel' in t.dataset) {
+    t.closest('form').hidden = true;
+  }
+});
+
+document.getElementById('dlg-close').onclick = () => dlg.close();
+
+document.getElementById('dlg-new-fac').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const fac = { id: uid(), name: f.name.value.trim(), note: '', color: f.color.value };
+  state.facilities.push(fac);
+  save(); f.reset(); f.hidden = true;
+  dlgFac = fac.id; dlgShift = null;
+  renderDialog(); renderPlan();
+  toast(`Einrichtung „${fac.name}“ angelegt.`);
+});
+
+document.getElementById('dlg-new-shift').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const s = {
+    id: uid(), name: f.name.value.trim(), short: f.short.value.trim(),
+    start: f.start.value, end: f.end.value, pause: Number(f.pause.value) || 0, color: f.color.value,
+    facilityIds: dlgFac === NONE ? [] : [dlgFac],
+  };
+  state.shifts.push(s);
+  save(); f.reset(); f.hidden = true;
+  dlgShift = s.id;
+  renderDialog();
+  toast(`Dienst „${s.name}“ angelegt.`);
+});
+
+document.getElementById('dlg-save').onclick = () => {
+  if (!dlgFac || !dlgShift) return;
+  const facilityId = dlgFac === NONE ? null : dlgFac;
+  if (state.entries.some((e) => e.date === dlgDate && e.shiftId === dlgShift && e.facilityId === facilityId)) {
+    toast('Dieser Dienst ist an dem Tag schon eingetragen.'); return;
+  }
+  state.entries.push({ id: uid(), date: dlgDate, facilityId, shiftId: dlgShift });
+  save(); dlg.close(); renderPlan();
+  toast('Dienst eingetragen.');
+};
+
+/* ---------- Einrichtung aus der Seitenleiste anlegen ---------- */
+
+const facDlg = document.getElementById('fac-dialog');
+document.getElementById('side-add-fac').onclick = () => { document.getElementById('fac-quick').reset(); facDlg.showModal(); };
+facDlg.querySelector('[data-cancel]').onclick = () => facDlg.close();
+document.getElementById('fac-quick').addEventListener('submit', (e) => {
+  const f = e.target;
+  state.facilities.push({ id: uid(), name: f.name.value.trim(), note: '', color: f.color.value });
+  save(); renderPlan();
+});
+
+/* ---------- Dienste (Verwaltung) ---------- */
 
 const shiftForm = document.getElementById('shift-form');
 
@@ -311,7 +412,7 @@ function renderShifts() {
     const facs = s.facilityIds.map((id) => facById(id)).filter(Boolean);
     const tags = facs.length
       ? facs.map((f) => `<span class="tag"><i class="dot" style="background:${f.color}"></i>${escapeHtml(f.name)}</span>`).join('')
-      : '<span class="tag muted">Sonstiges</span>';
+      : `<span class="tag muted">${NONE_LABEL}</span>`;
     const times = s.start && s.end ? `${s.start}–${s.end}${s.pause ? `, ${s.pause} min Pause` : ''}` : 'ohne Uhrzeit';
     return `<li data-id="${s.id}" class="${editingShift === s.id ? 'editing' : ''}">
       <span class="swatch" style="background:${s.color}">${escapeHtml(s.short)}</span>
@@ -338,10 +439,9 @@ shiftForm.addEventListener('submit', (e) => {
   };
   if (editingShift) {
     const s = shiftById(editingShift);
-    // Einträge in Einrichtungen entfernen, zu denen der Dienst nicht mehr gehört
-    const removed = Object.entries(state.entries).filter(([k, v]) => v === s.id && !shiftFits({ ...data }, k.split('|')[0]));
-    if (removed.length && !confirm(`${removed.length} Eintrag/Einträge im Plan passen nicht mehr zu den gewählten Einrichtungen und werden entfernt. Fortfahren?`)) return;
-    removed.forEach(([k]) => delete state.entries[k]);
+    const orphaned = state.entries.filter((x) => x.shiftId === s.id && !shiftFits(data, facKey(x)));
+    if (orphaned.length && !confirm(`${orphaned.length} Eintrag/Einträge im Kalender passen nicht mehr zu den gewählten Einrichtungen und werden entfernt. Fortfahren?`)) return;
+    state.entries = state.entries.filter((x) => !orphaned.includes(x));
     Object.assign(s, data);
     toast('Dienst gespeichert.');
   } else {
@@ -355,9 +455,9 @@ document.getElementById('shift-cancel').onclick = () => { resetShiftForm(); rend
 
 document.getElementById('shift-list').addEventListener('click', (e) => {
   const li = e.target.closest('li[data-id]'); if (!li) return;
+  const btn = e.target.closest('button'); if (!btn) return;
   const idx = state.shifts.findIndex((x) => x.id === li.dataset.id);
   const s = state.shifts[idx];
-  const btn = e.target.closest('button'); if (!btn) return;
   if (btn.dataset.move) {
     const to = idx + Number(btn.dataset.move);
     [state.shifts[idx], state.shifts[to]] = [state.shifts[to], state.shifts[idx]];
@@ -374,16 +474,16 @@ document.getElementById('shift-list').addEventListener('click', (e) => {
     f.scrollIntoView({ behavior: 'smooth' });
     return;
   } else if ('del' in btn.dataset) {
-    const used = Object.values(state.entries).filter((v) => v === s.id).length;
-    if (!confirm(`Dienst „${s.name}“ löschen?${used ? ` Er ist ${used}× im Plan eingetragen – diese Einträge werden entfernt.` : ''}`)) return;
+    const used = state.entries.filter((x) => x.shiftId === s.id).length;
+    if (!confirm(`Dienst „${s.name}“ löschen?${used ? ` Er ist ${used}× im Kalender eingetragen – diese Einträge werden entfernt.` : ''}`)) return;
     state.shifts.splice(idx, 1);
-    for (const [k, v] of Object.entries(state.entries)) if (v === s.id) delete state.entries[k];
+    state.entries = state.entries.filter((x) => x.shiftId !== s.id);
     if (editingShift === s.id) resetShiftForm();
   } else return;
   save(); renderShifts();
 });
 
-/* ---------- Einrichtungen ---------- */
+/* ---------- Einrichtungen (Verwaltung) ---------- */
 
 function renderFacilities() {
   const list = document.getElementById('fac-list');
@@ -425,9 +525,9 @@ document.getElementById('fac-list').addEventListener('click', (e) => {
     [state.facilities[idx], state.facilities[to]] = [state.facilities[to], state.facilities[idx]];
   } else if ('del' in btn.dataset) {
     const fac = state.facilities[idx];
-    if (!confirm(`Einrichtung „${fac.name}“ löschen? Alle Plan-Einträge dort werden entfernt.`)) return;
+    if (!confirm(`Einrichtung „${fac.name}“ löschen? Alle Kalender-Einträge dort werden entfernt.`)) return;
     state.facilities.splice(idx, 1);
-    for (const k of Object.keys(state.entries)) if (k.startsWith(fac.id + '|')) delete state.entries[k];
+    state.entries = state.entries.filter((x) => x.facilityId !== fac.id);
     for (const s of state.shifts) s.facilityIds = s.facilityIds.filter((id) => id !== fac.id);
   } else return;
   save(); renderFacilities();
@@ -450,7 +550,7 @@ document.getElementById('import-json').addEventListener('change', async (e) => {
   const file = e.target.files[0]; if (!file) return;
   try {
     const data = JSON.parse(await file.text());
-    if (!Array.isArray(data.facilities) || !Array.isArray(data.shifts) || typeof data.entries !== 'object') {
+    if (!Array.isArray(data.facilities) || !Array.isArray(data.shifts) || !Array.isArray(data.entries)) {
       throw new Error('Unbekanntes Format');
     }
     if (!confirm('Aktuelle Daten durch das Backup ersetzen?')) return;
@@ -463,13 +563,12 @@ document.getElementById('import-json').addEventListener('change', async (e) => {
 
 document.getElementById('reset-all').onclick = () => {
   if (!confirm('Wirklich ALLE Daten löschen? Das kann nicht rückgängig gemacht werden.')) return;
-  state = defaultState(); activeFac = null; brush = null; save(); render();
+  state = defaultState(); activeFac = null; save(); render();
 };
 
 /* ---------- Start ---------- */
 
 function render() {
-  renderPickers();
   renderPlan();
   if (!editingShift) resetShiftForm();
   renderShifts();
