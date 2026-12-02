@@ -762,6 +762,12 @@ stateSel.addEventListener('change', () => {
   toast('Bundesland gespeichert.');
 });
 
+/* ---------- Installierbare App (PWA) ---------- */
+
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !EMBEDDED) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+
 /* ---------- Start ---------- */
 
 if (EMBEDDED) {

@@ -9,6 +9,17 @@ Läuft komplett im Browser – ohne Server, ohne Installation.
   funktioniert ohne Internet. Neu bauen mit `./build.sh`.
 - **Entwicklung:** `index.html` im Browser öffnen (lädt `style.css` und `app.js`).
 
+## Als App aufs Handy installieren (PWA)
+
+Die App ist eine installierbare Web-App (Manifest `manifest.webmanifest`, Service Worker `sw.js`, Icons in `icons/`).
+Dazu muss der Ordner über **HTTPS** erreichbar sein (z. B. GitHub Pages, Netlify, Cloudflare Pages). Dann:
+
+- **Android (Chrome):** Seite öffnen → Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.
+- **iPhone (Safari):** Seite öffnen → Teilen-Symbol → „Zum Home-Bildschirm“.
+
+Danach startet die App mit eigenem Symbol im Vollbild und funktioniert offline.
+Nach Änderungen an der App `VERSION` in `sw.js` erhöhen, damit installierte Apps das Update laden.
+
 ## So funktioniert's
 
 - **Links** stehen deine Einrichtungen (scrollbar), jeweils mit Stunden und Anzahl der Dienste im Monat –

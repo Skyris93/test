@@ -2,9 +2,13 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#2f6fed">
   <title>Mein Dienstplan</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Dienstplan">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <style>
 :root {
   --bg: #f5f6f8;
@@ -94,6 +98,9 @@ input.short { width: 5rem; }
 .dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; margin-right: .4rem; flex: none; vertical-align: middle; }
 
 .topbar {
+  padding-top: max(.6rem, env(safe-area-inset-top, 0px)) !important;
+  padding-left: max(1rem, env(safe-area-inset-left, 0px)) !important;
+  padding-right: max(1rem, env(safe-area-inset-right, 0px)) !important;
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem;
   padding: .6rem 1rem;
   background: var(--panel);
@@ -1280,6 +1287,12 @@ stateSel.addEventListener('change', () => {
   state.settings.state = stateSel.value; save(); renderPlan();
   toast('Bundesland gespeichert.');
 });
+
+/* ---------- Installierbare App (PWA) ---------- */
+
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !EMBEDDED) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
 
 /* ---------- Start ---------- */
 
