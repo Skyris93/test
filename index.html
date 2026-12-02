@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dienstplan</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Dienstplan</h1>
+    <nav class="tabs">
+      <button class="tab active" data-view="plan">Plan</button>
+      <button class="tab" data-view="mitarbeiter">Mitarbeiter</button>
+      <button class="tab" data-view="schichten">Schichten</button>
+      <button class="tab" data-view="daten">Daten</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- PLAN -->
+    <section id="view-plan" class="view active">
+      <div class="plan-toolbar">
+        <div class="month-nav">
+          <button id="prev-month" aria-label="Vorheriger Monat">‹</button>
+          <h2 id="month-label"></h2>
+          <button id="next-month" aria-label="Nächster Monat">›</button>
+          <button id="today-btn" class="secondary">Heute</button>
+        </div>
+        <div class="actions">
+          <button id="print-btn" class="secondary">Drucken</button>
+          <button id="csv-btn" class="secondary">CSV-Export</button>
+        </div>
+      </div>
+      <div class="brush-bar">
+        <span class="hint">Schicht wählen, dann in die Zellen klicken:</span>
+        <div id="brushes"></div>
+      </div>
+      <div class="table-wrap">
+        <table id="plan-table"></table>
+      </div>
+      <p class="empty-hint" id="plan-empty" hidden>Noch keine Mitarbeiter angelegt. Lege sie im Tab <b>Mitarbeiter</b> an.</p>
+    </section>
+
+    <!-- MITARBEITER -->
+    <section id="view-mitarbeiter" class="view">
+      <h2>Mitarbeiter</h2>
+      <form id="emp-form" class="row-form">
+        <input name="name" placeholder="Name" required>
+        <label>Soll h/Woche <input name="hours" type="number" min="0" step="0.5" value="40"></label>
+        <button type="submit">Hinzufügen</button>
+      </form>
+      <ul id="emp-list" class="item-list"></ul>
+    </section>
+
+    <!-- SCHICHTEN -->
+    <section id="view-schichten" class="view">
+      <h2>Schichten</h2>
+      <form id="shift-form" class="row-form">
+        <input name="name" placeholder="Bezeichnung (z. B. Frühdienst)" required>
+        <input name="short" placeholder="Kürzel" maxlength="3" required class="short">
+        <label>von <input name="start" type="time"></label>
+        <label>bis <input name="end" type="time"></label>
+        <label>Pause (min) <input name="pause" type="number" min="0" step="5" value="0" class="short"></label>
+        <input name="color" type="color" value="#4f8cff" aria-label="Farbe">
+        <button type="submit">Hinzufügen</button>
+      </form>
+      <p class="hint">Ohne Uhrzeiten zählt die Schicht 0 Stunden (z. B. Frei, Urlaub, Krank). Geht „bis“ über Mitternacht, wird das automatisch berücksichtigt.</p>
+      <ul id="shift-list" class="item-list"></ul>
+    </section>
+
+    <!-- DATEN -->
+    <section id="view-daten" class="view">
+      <h2>Daten</h2>
+      <p>Alle Daten werden nur lokal in diesem Browser gespeichert. Mache regelmäßig ein Backup.</p>
+      <div class="data-actions">
+        <button id="export-json">Backup herunterladen (JSON)</button>
+        <label class="button secondary">Backup einspielen
+          <input id="import-json" type="file" accept="application/json" hidden>
+        </label>
+        <button id="reset-all" class="danger">Alles löschen</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
