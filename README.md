@@ -9,7 +9,8 @@ Läuft komplett im Browser – ohne Server, ohne Installation.
 
 ## So funktioniert's
 
-- **Links** stehen deine Einrichtungen (scrollbar), jeweils mit Stunden und Anzahl der Dienste im Monat.
+- **Links** stehen deine Einrichtungen (scrollbar), jeweils mit Stunden und Anzahl der Dienste im Monat –
+  sortiert nach Anzahl der Dienste (meiste oben), bei Gleichstand alphabetisch.
   Darunter die **Gesamtstunden** über alle Einrichtungen.
 - **Rechts** ist ein normaler Monatskalender (Mo–So). Wischen oder Pfeile wechseln den Monat.
 - **Tag antippen** → Einrichtung wählen → Dienst wählen → *Eintragen*.

@@ -105,6 +105,17 @@ function stats(entries) {
   return { hours, count };
 }
 
+// Einrichtungen: zuerst nach Anzahl Dienste im angezeigten Monat (absteigend), dann alphabetisch
+function sortedFacilities() {
+  const counts = {};
+  for (const e of monthEntries()) {
+    if (e.facilityId && shiftHours(shiftById(e.shiftId)) > 0) counts[e.facilityId] = (counts[e.facilityId] || 0) + 1;
+  }
+  return state.facilities.slice().sort((a, b) =>
+    (counts[b.id] || 0) - (counts[a.id] || 0) ||
+    a.name.localeCompare(b.name, 'de', { sensitivity: 'base', numeric: true }));
+}
+
 function sortEntries(list) {
   return list.slice().sort((a, b) =>
     (shiftById(a.shiftId)?.start || '99').localeCompare(shiftById(b.shiftId)?.start || '99'));
@@ -125,7 +136,7 @@ document.querySelectorAll('.tab').forEach((btn) => {
 
 function renderSidebar() {
   const entries = monthEntries();
-  const ids = state.facilities.map((f) => f.id);
+  const ids = sortedFacilities().map((f) => f.id);
   if (entries.some((e) => e.facilityId == null)) ids.push(NONE);
   if (activeFac && !ids.includes(activeFac)) activeFac = null;
 
@@ -290,7 +301,7 @@ function renderDialog() {
   document.getElementById('dlg-add-title').textContent = list.length ? 'Weiteren Dienst eintragen' : 'Dienst eintragen';
 
   // Einrichtungen
-  const facIds = [...state.facilities.map((f) => f.id), NONE];
+  const facIds = [...sortedFacilities().map((f) => f.id), NONE];
   document.getElementById('dlg-facs').innerHTML = facIds.map((id) =>
     `<button class="chip ${dlgFac === id ? 'active' : ''}" data-fac="${id}">
       <i class="dot" style="background:${facColor(id)}"></i>${escapeHtml(facName(id))}</button>`).join('') +
@@ -391,7 +402,7 @@ const shiftForm = document.getElementById('shift-form');
 function renderShiftFacBoxes(selected = []) {
   const el = document.getElementById('shift-fac-boxes');
   el.innerHTML = state.facilities.length
-    ? state.facilities.map((f) => `<label class="check">
+    ? sortedFacilities().map((f) => `<label class="check">
         <input type="checkbox" value="${f.id}" ${selected.includes(f.id) ? 'checked' : ''}>
         <i class="dot" style="background:${f.color}"></i>${escapeHtml(f.name)}</label>`).join('')
     : '<span class="hint">Noch keine Einrichtungen angelegt.</span>';
@@ -487,15 +498,13 @@ document.getElementById('shift-list').addEventListener('click', (e) => {
 
 function renderFacilities() {
   const list = document.getElementById('fac-list');
-  list.innerHTML = state.facilities.map((f, i) => {
+  list.innerHTML = sortedFacilities().map((f) => {
     const n = state.shifts.filter((s) => s.facilityIds.includes(f.id)).length;
     return `<li data-id="${f.id}">
       <input type="color" data-field="color" value="${f.color}" aria-label="Farbe">
       <input class="grow" data-field="name" value="${escapeHtml(f.name)}">
       <input class="grow" data-field="note" value="${escapeHtml(f.note)}" placeholder="Station / Adresse">
       <span class="meta">${n} Dienst${n === 1 ? '' : 'e'}</span>
-      <button class="icon" data-move="-1" title="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button>
-      <button class="icon" data-move="1" title="Nach unten" ${i === state.facilities.length - 1 ? 'disabled' : ''}>▼</button>
       <button class="icon" data-del title="Löschen">✕</button>
     </li>`;
   }).join('') || '<li class="meta">Noch keine Einrichtungen.</li>';
@@ -520,10 +529,7 @@ document.getElementById('fac-list').addEventListener('click', (e) => {
   const li = e.target.closest('li[data-id]'); if (!li) return;
   const btn = e.target.closest('button'); if (!btn) return;
   const idx = state.facilities.findIndex((x) => x.id === li.dataset.id);
-  if (btn.dataset.move) {
-    const to = idx + Number(btn.dataset.move);
-    [state.facilities[idx], state.facilities[to]] = [state.facilities[to], state.facilities[idx]];
-  } else if ('del' in btn.dataset) {
+  if ('del' in btn.dataset) {
     const fac = state.facilities[idx];
     if (!confirm(`Einrichtung „${fac.name}“ löschen? Alle Kalender-Einträge dort werden entfernt.`)) return;
     state.facilities.splice(idx, 1);
