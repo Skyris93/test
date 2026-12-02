@@ -286,8 +286,8 @@ function renderCalendar() {
       const match = !activeFac || facKey(e) === activeFac;
       const times = s.start && s.end ? `<span class="t">${s.start}–${s.end}</span>` : '';
       return `<span class="pill ${match ? '' : 'dim'}" style="--c:${s.color};--fc:${facColor(e.facilityId)}"
-        title="${escapeHtml(`${s.name} · ${facName(e.facilityId)}`)}">
-        <i class="fdot"></i><b>${escapeHtml(s.short)}</b>${times}</span>`;
+        title="${escapeHtml(`${s.name} · ${facName(e.facilityId)}${e.wb ? ` · Wohnbereich ${e.wb}` : ''}`)}">
+        <i class="fdot"></i><b>${escapeHtml(s.short)}</b>${e.wb ? `<span class="wb">${escapeHtml(e.wb)}</span>` : ''}${times}</span>`;
     }).join('');
 
     html += `<button class="${cls.join(' ')}" data-date="${date}" style="--fc:${facColor(activeFac)}"
@@ -328,13 +328,13 @@ document.getElementById('print-btn').onclick = () => window.print();
 
 // CSV: chronologische Liste aller Dienste des Monats
 document.getElementById('csv-btn').onclick = () => {
-  const rows = [['Datum', 'Tag', 'Einrichtung', 'Dienst', 'Beginn', 'Ende', 'Pause (min)', 'Stunden']];
+  const rows = [['Datum', 'Tag', 'Einrichtung', 'Dienst', 'Beginn', 'Ende', 'Pause (min)', 'Stunden', 'Wohnbereich']];
   const list = monthEntries().sort((a, b) => a.date.localeCompare(b.date));
   for (const e of list) {
     const s = shiftById(e.shiftId); if (!s) continue;
     const d = parseIso(e.date);
     rows.push([d.toLocaleDateString('de-DE'), WEEKDAYS[d.getDay()], facName(e.facilityId), s.name,
-      s.start, s.end, s.pause, fmtH(entryHours(e))]);
+      s.start, s.end, s.pause, fmtH(entryHours(e)), e.wb || '']);
   }
   const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
   download(`dienste-${monthPrefix()}.csv`, '﻿' + csv, 'text/csv');
@@ -349,6 +349,7 @@ function openDay(date) {
   dlgDate = date;
   dlgFac = activeFac;
   dlgShift = null;
+  document.getElementById('dlg-wb').value = '';
   hideInlineForms();
   renderDialog();
   dlg.showModal();
@@ -375,6 +376,7 @@ function renderDialog() {
       <span class="swatch" style="background:${s.color}">${escapeHtml(s.short)}</span>
       <span class="grow"><b>${escapeHtml(s.name)}</b><br>
         <span class="meta"><i class="dot" style="background:${facColor(e.facilityId)}"></i>${escapeHtml(facName(e.facilityId))}${times ? ' · ' + times : ''}</span></span>
+      ${e.facilityId ? `<label class="wb-mini" title="Wohnbereich">WB <input data-wb="${e.id}" value="${escapeHtml(e.wb)}" maxlength="12" list="wb-list" placeholder="–"></label>` : ''}
       <button class="icon" data-del="${e.id}" title="Eintrag löschen">🗑</button>
     </li>`;
   }).join('');
@@ -402,6 +404,13 @@ function renderDialog() {
     }).join('') + '<button class="chip add" data-new-shift>+ Neuer Dienst</button>';
   }
   document.getElementById('dlg-save').disabled = !(dlgFac && dlgShift);
+
+  // Wohnbereich: nur bei Einrichtungen; Vorschläge aus bisherigen Einträgen
+  document.getElementById('dlg-wb-field').hidden = !dlgFac || dlgFac === NONE;
+  const wbs = [...new Set(state.entries
+    .filter((e) => e.wb && (!dlgFac || dlgFac === NONE || e.facilityId === dlgFac)).map((e) => e.wb))]
+    .sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
+  document.getElementById('wb-list').innerHTML = wbs.map((w) => `<option value="${escapeHtml(w)}">`).join('');
 }
 
 dlg.addEventListener('click', (e) => {
@@ -426,6 +435,14 @@ dlg.addEventListener('click', (e) => {
 });
 
 document.getElementById('dlg-close').onclick = () => dlg.close();
+
+document.getElementById('dlg-entries').addEventListener('change', (e) => {
+  const id = e.target.dataset.wb; if (!id) return;
+  const entry = state.entries.find((x) => x.id === id); if (!entry) return;
+  const v = e.target.value.trim();
+  if (v) entry.wb = v; else delete entry.wb;
+  save(); renderPlan(); toast('Wohnbereich gespeichert.');
+});
 
 document.getElementById('dlg-new-fac').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -459,7 +476,8 @@ document.getElementById('dlg-save').onclick = () => {
   if (state.entries.some((e) => e.date === dlgDate && e.shiftId === dlgShift && e.facilityId === facilityId)) {
     toast('Dieser Dienst ist an dem Tag schon eingetragen.'); return;
   }
-  state.entries.push({ id: uid(), date: dlgDate, facilityId, shiftId: dlgShift });
+  const wb = facilityId ? document.getElementById('dlg-wb').value.trim() : '';
+  state.entries.push({ id: uid(), date: dlgDate, facilityId, shiftId: dlgShift, ...(wb ? { wb } : {}) });
   save(); dlg.close(); renderPlan();
   toast('Dienst eingetragen.');
 };

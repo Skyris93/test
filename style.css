@@ -149,6 +149,7 @@ h2 { margin-top: 0; }
   font-size: .75rem; white-space: nowrap; transition: opacity .15s;
 }
 .pill .fdot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--fc); box-shadow: 0 0 0 1.5px #fff; flex: none; }
+.pill .wb { background: rgba(255,255,255,.9); color: #1d2330; border-radius: 3px; padding: 0 .25rem; font-size: .68rem; font-weight: 700; flex: none; }
 .pill .t { opacity: .9; overflow: hidden; text-overflow: ellipsis; }
 .pill.dim { opacity: .22; filter: grayscale(.7); }
 .day.hit {
@@ -190,6 +191,10 @@ dialog::backdrop { background: rgba(10, 14, 22, .45); }
 .inline-form > input:not([type=color]) { flex: 1; }
 .inline-form.grid label { display: flex; flex-direction: column; gap: .2rem; font-size: .8rem; color: var(--muted); }
 .inline-form .row-actions { display: flex; gap: .4rem; width: 100%; }
+.wb-field { display: flex; align-items: center; gap: .5rem; margin-top: .9rem; font-weight: 600; font-size: .9rem; }
+.wb-field input { width: 9rem; font-weight: 400; }
+.wb-mini { display: flex; align-items: center; gap: .3rem; font-size: .75rem; color: var(--muted); }
+.wb-mini input { width: 3.6rem; padding: .25rem .35rem; text-align: center; }
 .dlg-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
 .dlg-actions button { padding: .55rem 1.3rem; }
 
@@ -242,6 +247,7 @@ legend { font-size: .85rem; color: var(--muted); padding: 0 .3rem; }
   .day .num { font-size: .75rem; width: 1.35rem; height: 1.35rem; }
   .pill { justify-content: center; padding: .1rem .15rem; font-size: .7rem; gap: .2rem; }
   .pill .t { display: none; }
+  .pill .wb { font-size: .6rem; padding: 0 .15rem; }
   .day .hol { font-size: .55rem; }
   .pill .fdot { width: .45rem; height: .45rem; }
   dialog { padding: .9rem; }
