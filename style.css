@@ -165,6 +165,7 @@ h2 { margin-top: 0; }
 }
 .pill .fdot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--fc); box-shadow: 0 0 0 1.5px #fff; flex: none; }
 .pill .wb { background: rgba(255,255,255,.9); color: #1d2330; border-radius: 3px; padding: 0 .25rem; font-size: .68rem; font-weight: 700; flex: none; }
+.pill b { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pill .t { opacity: .9; overflow: hidden; text-overflow: ellipsis; }
 .pill.dim { opacity: .22; filter: grayscale(.7); }
 .day.hit {
@@ -268,6 +269,8 @@ dialog.confirm p { margin: .25rem 0 0; line-height: 1.45; }
   .day .num { font-size: .75rem; width: 1.35rem; height: 1.35rem; }
   .pill { justify-content: center; padding: .1rem .15rem; font-size: .7rem; gap: .2rem; }
   .pill .t { display: none; }
+  .pill { flex-wrap: wrap; row-gap: 2px; font-size: .62rem; }
+  .pill b { overflow: visible; letter-spacing: -.02em; }
   .pill .wb { font-size: .6rem; padding: 0 .15rem; }
   .day .hol { font-size: .55rem; }
   .pill .fdot { width: .45rem; height: .45rem; }
