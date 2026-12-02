@@ -24,7 +24,9 @@ Läuft komplett im Browser – ohne Server, ohne Installation.
 ## Weitere Funktionen
 
 - Nachtdienste über Mitternacht werden korrekt berechnet
-- Urlaub und Krank zählen je 6 Stunden (pro Dienst unter „Stunden ohne Uhrzeit“ einstellbar), Frei 0 Stunden
+- Krank zählt immer 6 Stunden, Urlaub 6 Stunden nur an Werktagen (Mo–Fr ohne Feiertage), Frei 0 Stunden
+  (pro Dienst einstellbar: „Stunden ohne Uhrzeit“ und „nur an Werktagen“)
+- Feiertage je Bundesland (Einstellungen) werden im Kalender angezeigt
 - Rote Markierung am Tag, wenn mehrere Dienste eingetragen sind
 - Drucken (Querformat), CSV-Export als Dienstliste (Datum, Einrichtung, Dienst, Zeiten, Stunden)
 - JSON-Backup und -Import

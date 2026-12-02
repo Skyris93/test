@@ -57,7 +57,9 @@ let state = migrate(load());
 function migrate(st) {
   for (const s of st.shifts) {
     if (s.credit === undefined) s.credit = (!s.start && /^(urlaub|krank)$/i.test(s.name.trim())) ? 6 : 0;
+    if (s.workdaysOnly === undefined) s.workdaysOnly = !s.start && /^urlaub$/i.test(s.name.trim());
   }
+  st.settings ||= { state: '' };
   return st;
 }
 let current = new Date(); current.setDate(1);
@@ -92,6 +94,65 @@ function shiftHours(s) {
   return Math.max(0, mins - (Number(s.pause) || 0)) / 60;
 }
 
+/* ---------- Feiertage ---------- */
+
+const STATES = {
+  '': 'nur bundesweite Feiertage', BW: 'Baden-Württemberg', BY: 'Bayern', BE: 'Berlin', BB: 'Brandenburg',
+  HB: 'Bremen', HH: 'Hamburg', HE: 'Hessen', MV: 'Mecklenburg-Vorpommern', NI: 'Niedersachsen',
+  NW: 'Nordrhein-Westfalen', RP: 'Rheinland-Pfalz', SL: 'Saarland', SN: 'Sachsen', ST: 'Sachsen-Anhalt',
+  SH: 'Schleswig-Holstein', TH: 'Thüringen',
+};
+
+function easter(y) { // Gauß'sche Osterformel (gregorianisch)
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(y, month - 1, day);
+}
+
+const holidayCache = {};
+function holidays(y) {
+  const st = state.settings?.state || '';
+  const ck = y + st;
+  if (holidayCache[ck]) return holidayCache[ck];
+  const E = easter(y);
+  const off = (n) => iso(new Date(E.getFullYear(), E.getMonth(), E.getDate() + n));
+  const fix = (m, d) => `${y}-${pad(m)}-${pad(d)}`;
+  const in_ = (...list) => list.includes(st);
+  const h = {
+    [fix(1, 1)]: 'Neujahr', [off(-2)]: 'Karfreitag', [off(1)]: 'Ostermontag', [fix(5, 1)]: 'Tag der Arbeit',
+    [off(39)]: 'Christi Himmelfahrt', [off(50)]: 'Pfingstmontag', [fix(10, 3)]: 'Tag der Deutschen Einheit',
+    [fix(12, 25)]: '1. Weihnachtstag', [fix(12, 26)]: '2. Weihnachtstag',
+  };
+  if (in_('BW', 'BY', 'ST')) h[fix(1, 6)] = 'Heilige Drei Könige';
+  if (in_('BE', 'MV')) h[fix(3, 8)] = 'Internationaler Frauentag';
+  if (in_('BW', 'BY', 'HE', 'NW', 'RP', 'SL')) h[off(60)] = 'Fronleichnam';
+  if (in_('SL')) h[fix(8, 15)] = 'Mariä Himmelfahrt';
+  if (in_('TH')) h[fix(9, 20)] = 'Weltkindertag';
+  if (in_('BB', 'HB', 'HH', 'MV', 'NI', 'SN', 'ST', 'SH', 'TH')) h[fix(10, 31)] = 'Reformationstag';
+  if (in_('BW', 'BY', 'NW', 'RP', 'SL')) h[fix(11, 1)] = 'Allerheiligen';
+  if (in_('SN')) { // Buß- und Bettag: Mittwoch vor dem 23. November
+    const d = new Date(y, 10, 22); while (d.getDay() !== 3) d.setDate(d.getDate() - 1);
+    h[iso(d)] = 'Buß- und Bettag';
+  }
+  return (holidayCache[ck] = h);
+}
+const holidayName = (date) => holidays(Number(date.slice(0, 4)))[date];
+function isWorkday(date) {
+  const wd = parseIso(date).getDay();
+  return wd !== 0 && wd !== 6 && !holidayName(date);
+}
+
+// Stunden eines Eintrags: wie der Dienst, aber "nur Werktage"-Dienste (Urlaub) zählen am Wochenende/Feiertag 0 h
+function entryHours(e) {
+  const s = shiftById(e.shiftId);
+  if (!s) return 0;
+  if (!isWork(s) && s.workdaysOnly && !isWorkday(e.date)) return 0;
+  return shiftHours(s);
+}
+
 function shiftFits(s, facId) {
   if (!s) return false;
   return facId === NONE ? s.facilityIds.length === 0 : s.facilityIds.includes(facId);
@@ -113,7 +174,7 @@ function stats(entries) {
   let hours = 0, count = 0;
   for (const e of entries) {
     const s = shiftById(e.shiftId);
-    hours += shiftHours(s); if (isWork(s)) count++;
+    hours += entryHours(e); if (isWork(s)) count++;
   }
   return { hours, count };
 }
@@ -212,7 +273,9 @@ function renderCalendar() {
     const hit = activeFac && list.some((e) => facKey(e) === activeFac);
     const working = list.filter((e) => isWork(shiftById(e.shiftId))).length;
     const cls = ['day'];
-    if (wd === 0 || wd === 6) cls.push('weekend');
+    const hol = holidayName(date);
+    if (wd === 0 || wd === 6 || hol) cls.push('weekend');
+    if (hol) cls.push('holiday');
     if (date === todayIso) cls.push('today');
     if (hit) cls.push('hit');
     if (activeFac && list.length && !hit) cls.push('faded');
@@ -229,7 +292,7 @@ function renderCalendar() {
 
     html += `<button class="${cls.join(' ')}" data-date="${date}" style="--fc:${facColor(activeFac)}"
       ${working > 1 ? 'title="Mehrere Dienste an diesem Tag"' : ''}>
-      <span class="num">${d}</span><span class="pills">${pills}</span></button>`;
+      <span class="num">${d}</span>${hol ? `<span class="hol" title="${escapeHtml(hol)}">${escapeHtml(hol)}</span>` : ''}<span class="pills">${pills}</span></button>`;
   }
   const trail = (7 - ((lead + n) % 7)) % 7;
   for (let i = 0; i < trail; i++) html += '<div class="day blank"></div>';
@@ -271,7 +334,7 @@ document.getElementById('csv-btn').onclick = () => {
     const s = shiftById(e.shiftId); if (!s) continue;
     const d = parseIso(e.date);
     rows.push([d.toLocaleDateString('de-DE'), WEEKDAYS[d.getDay()], facName(e.facilityId), s.name,
-      s.start, s.end, s.pause, fmtH(shiftHours(s))]);
+      s.start, s.end, s.pause, fmtH(entryHours(e))]);
   }
   const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
   download(`dienste-${monthPrefix()}.csv`, '﻿' + csv, 'text/csv');
@@ -299,13 +362,15 @@ function hideInlineForms() {
 function renderDialog() {
   const d = parseIso(dlgDate);
   document.getElementById('dlg-title').textContent =
-    `${WEEKDAYS_LONG[d.getDay()]}, ${d.getDate()}. ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+    `${WEEKDAYS_LONG[d.getDay()]}, ${d.getDate()}. ${MONTHS[d.getMonth()]} ${d.getFullYear()}` +
+    (holidayName(dlgDate) ? ` · ${holidayName(dlgDate)}` : '');
 
   // vorhandene Einträge
   const list = sortEntries(state.entries.filter((e) => e.date === dlgDate));
   document.getElementById('dlg-entries').innerHTML = list.map((e) => {
     const s = shiftById(e.shiftId); if (!s) return '';
-    const times = isWork(s) ? `${s.start}–${s.end} · ${fmtH(shiftHours(s))} h` : shiftHours(s) ? `${fmtH(shiftHours(s))} h` : '';
+    const times = isWork(s) ? `${s.start}–${s.end} · ${fmtH(shiftHours(s))} h`
+      : shiftHours(s) ? `${fmtH(entryHours(e))} h${entryHours(e) !== shiftHours(s) ? ` (${holidayName(e.date) || 'Wochenende'})` : ''}` : '';
     return `<li>
       <span class="swatch" style="background:${s.color}">${escapeHtml(s.short)}</span>
       <span class="grow"><b>${escapeHtml(s.name)}</b><br>
@@ -378,7 +443,7 @@ document.getElementById('dlg-new-shift').addEventListener('submit', (e) => {
   const f = e.target;
   const s = {
     id: uid(), name: f.name.value.trim(), short: f.short.value.trim(),
-    start: f.start.value, end: f.end.value, pause: Number(f.pause.value) || 0, credit: Number(f.credit.value) || 0, color: f.color.value,
+    start: f.start.value, end: f.end.value, pause: Number(f.pause.value) || 0, credit: Number(f.credit.value) || 0, workdaysOnly: f.workdaysOnly.checked, color: f.color.value,
     facilityIds: dlgFac === NONE ? [] : [dlgFac],
   };
   state.shifts.push(s);
@@ -439,7 +504,8 @@ function renderShifts() {
     const tags = facs.length
       ? facs.map((f) => `<span class="tag"><i class="dot" style="background:${f.color}"></i>${escapeHtml(f.name)}</span>`).join('')
       : `<span class="tag muted">${NONE_LABEL}</span>`;
-    const times = isWork(s) ? `${s.start}–${s.end}${s.pause ? `, ${s.pause} min Pause` : ''}` : 'ohne Uhrzeit';
+    const times = isWork(s) ? `${s.start}–${s.end}${s.pause ? `, ${s.pause} min Pause` : ''}`
+      : `ohne Uhrzeit${s.workdaysOnly && s.credit ? ', nur an Werktagen' : ''}`;
     return `<li data-id="${s.id}" class="${editingShift === s.id ? 'editing' : ''}">
       <span class="swatch" style="background:${s.color}">${escapeHtml(s.short)}</span>
       <div class="grow">
@@ -460,7 +526,7 @@ shiftForm.addEventListener('submit', (e) => {
   const facilityIds = [...document.querySelectorAll('#shift-fac-boxes input:checked')].map((c) => c.value);
   const data = {
     name: f.name.value.trim(), short: f.short.value.trim(),
-    start: f.start.value, end: f.end.value, pause: Number(f.pause.value) || 0, credit: Number(f.credit.value) || 0,
+    start: f.start.value, end: f.end.value, pause: Number(f.pause.value) || 0, credit: Number(f.credit.value) || 0, workdaysOnly: f.workdaysOnly.checked,
     color: f.color.value, facilityIds,
   };
   if (editingShift) {
@@ -491,7 +557,7 @@ document.getElementById('shift-list').addEventListener('click', (e) => {
     editingShift = s.id;
     const f = shiftForm;
     f.name.value = s.name; f.short.value = s.short; f.start.value = s.start; f.end.value = s.end;
-    f.pause.value = s.pause; f.credit.value = s.credit || 0; f.color.value = s.color;
+    f.pause.value = s.pause; f.credit.value = s.credit || 0; f.workdaysOnly.checked = !!s.workdaysOnly; f.color.value = s.color;
     renderShiftFacBoxes(s.facilityIds);
     document.getElementById('shift-form-title').textContent = `Dienst bearbeiten: ${s.name}`;
     document.getElementById('shift-submit').textContent = 'Speichern';
@@ -587,9 +653,20 @@ document.getElementById('reset-all').onclick = () => {
   state = defaultState(); activeFac = null; save(); render();
 };
 
+/* ---------- Einstellungen ---------- */
+
+const stateSel = document.getElementById('state-select');
+stateSel.innerHTML = Object.entries(STATES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+stateSel.addEventListener('change', () => {
+  state.settings.state = stateSel.value; save(); renderPlan();
+  toast('Bundesland gespeichert.');
+});
+
 /* ---------- Start ---------- */
 
 function render() {
+  state = migrate(state);
+  stateSel.value = state.settings.state || '';
   renderPlan();
   if (!editingShift) resetShiftForm();
   renderShifts();

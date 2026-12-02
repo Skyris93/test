@@ -14,7 +14,7 @@
       <button class="tab active" data-view="plan">Kalender</button>
       <button class="tab" data-view="dienste">Dienste</button>
       <button class="tab" data-view="einrichtungen">Einrichtungen</button>
-      <button class="tab" data-view="daten">Daten</button>
+      <button class="tab" data-view="daten">Einstellungen</button>
     </nav>
   </header>
 
@@ -64,6 +64,7 @@
           <label>Ende <input name="end" type="time"></label>
           <label>Pause (min) <input name="pause" type="number" min="0" step="5" value="30" class="short"></label>
           <label title="Zählt nur, wenn keine Uhrzeiten eingetragen sind (z. B. Urlaub, Krank)">Stunden ohne Uhrzeit <input name="credit" type="number" min="0" step="0.25" value="0" class="short"></label>
+          <label class="inline-check" title="Am Wochenende und an Feiertagen 0 Stunden"><input name="workdaysOnly" type="checkbox"> nur an Werktagen</label>
           <label>Farbe <input name="color" type="color" value="#2f9e6b"></label>
         </div>
         <fieldset>
@@ -93,7 +94,15 @@
 
     <!-- DATEN -->
     <section id="view-daten" class="view">
-      <h2>Daten</h2>
+      <h2>Einstellungen</h2>
+      <div class="card settings">
+        <label>Bundesland (für Feiertage)
+          <select id="state-select"></select>
+        </label>
+        <p class="hint">Urlaub zählt nur an Werktagen (Mo–Fr, keine Feiertage). Krank zählt jeden Tag.</p>
+      </div>
+
+      <h2 style="margin-top:1.5rem">Daten</h2>
       <p>Alle Daten werden nur lokal in diesem Browser gespeichert. Mache regelmäßig ein Backup.</p>
       <div class="data-actions">
         <button id="export-json">Backup herunterladen (JSON)</button>
@@ -135,6 +144,7 @@
         <label>Ende <input name="end" type="time"></label>
         <label>Pause (min) <input name="pause" type="number" min="0" step="5" value="30" class="short"></label>
           <label title="Zählt nur, wenn keine Uhrzeiten eingetragen sind (z. B. Urlaub, Krank)">Stunden ohne Uhrzeit <input name="credit" type="number" min="0" step="0.25" value="0" class="short"></label>
+          <label class="inline-check" title="Am Wochenende und an Feiertagen 0 Stunden"><input name="workdaysOnly" type="checkbox"> nur an Werktagen</label>
         <label>Farbe <input name="color" type="color" value="#2f9e6b"></label>
         <div class="row-actions">
           <button type="submit" class="small">Dienst anlegen</button>

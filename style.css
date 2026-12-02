@@ -58,6 +58,9 @@ input {
   color: var(--text);
   min-width: 0;
 }
+select { font: inherit; padding: .4rem .5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); }
+.settings label { display: flex; flex-direction: column; gap: .3rem; font-size: .9rem; max-width: 22rem; }
+label.inline-check { flex-direction: row !important; align-items: center; gap: .35rem !important; align-self: flex-end; padding-bottom: .5rem; color: var(--text) !important; }
 input[type=color] { padding: 0; width: 2.4rem; height: 2.2rem; flex: none; }
 input.short { width: 5rem; }
 .dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; margin-right: .4rem; flex: none; vertical-align: middle; }
@@ -137,6 +140,8 @@ h2 { margin-top: 0; }
 .day.today .num { background: var(--accent); color: #fff; }
 .day .num { font-size: .85rem; font-weight: 600; width: 1.6rem; height: 1.6rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; }
 .day.conflict .num { box-shadow: 0 0 0 2px var(--danger); }
+.day.holiday .num { color: var(--danger); }
+.day .hol { font-size: .65rem; color: var(--danger); line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .day .pills { display: flex; flex-direction: column; gap: 3px; }
 .pill {
   display: flex; align-items: center; gap: .3rem; overflow: hidden;
@@ -237,6 +242,7 @@ legend { font-size: .85rem; color: var(--muted); padding: 0 .3rem; }
   .day .num { font-size: .75rem; width: 1.35rem; height: 1.35rem; }
   .pill { justify-content: center; padding: .1rem .15rem; font-size: .7rem; gap: .2rem; }
   .pill .t { display: none; }
+  .day .hol { font-size: .55rem; }
   .pill .fdot { width: .45rem; height: .45rem; }
   dialog { padding: .9rem; }
 }
