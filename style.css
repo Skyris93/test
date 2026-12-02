@@ -146,7 +146,7 @@ h2 { margin-top: 0; }
 .cal-head .spacer { flex: 1; }
 .cal-weekdays, .calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .cal-weekdays span { text-align: center; font-size: .8rem; font-weight: 600; color: var(--muted); padding-bottom: .2rem; }
-.cal-weekdays .we { color: var(--text); }
+.cal-weekdays .we { color: var(--danger); }
 
 .day {
   display: flex; flex-direction: column; align-items: stretch; gap: 3px;
@@ -161,7 +161,7 @@ h2 { margin-top: 0; }
 .day.today .num { background: var(--accent); color: #fff; }
 .day .num { font-size: .85rem; font-weight: 600; width: 1.6rem; height: 1.6rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; }
 .day.conflict .num { box-shadow: 0 0 0 2px var(--danger); }
-.day.holiday .num { color: var(--danger); }
+.day.weekend:not(.today) .num, .day.holiday:not(.today) .num { color: var(--danger); }
 .day .hol { font-size: .65rem; color: var(--danger); line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .day .pills { display: flex; flex-direction: column; gap: 3px; }
 .pill {
