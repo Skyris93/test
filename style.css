@@ -169,6 +169,7 @@ h2 { margin-top: 0; }
 .day.blank { background: transparent; border-color: transparent; }
 .day.weekend { background: var(--weekend); }
 .day.today .num { background: var(--accent); color: #fff; }
+.day.today { border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--panel)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 .day .num { font-size: .85rem; font-weight: 600; width: 1.6rem; height: 1.6rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; }
 .day.conflict .num { box-shadow: 0 0 0 2px var(--danger); }
 .day.weekend:not(.today) .num, .day.holiday:not(.today) .num { color: var(--danger); }
@@ -194,6 +195,63 @@ h2 { margin-top: 0; }
   background: color-mix(in srgb, var(--fc) 10%, var(--panel));
 }
 .day.faded .num { opacity: .45; }
+
+/* Monatswechsel-Animation */
+.calendar.slide-l { animation: slideL .22s ease-out; }
+.calendar.slide-r { animation: slideR .22s ease-out; }
+@keyframes slideL { from { transform: translateX(24px); opacity: .3; } }
+@keyframes slideR { from { transform: translateX(-24px); opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .calendar.slide-l, .calendar.slide-r { animation: none; } }
+
+.cal-tools { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
+.route-link { display: inline-block; font-size: .85rem; color: var(--accent); text-decoration: none; font-weight: 600; margin: 0 0 .4rem; }
+.item-list .route-link { font-size: 1.1rem; margin: 0; }
+
+/* Soll / Stundenkonto */
+.fac-total .soll { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; gap: .15rem .5rem; margin-top: .45rem; padding-top: .45rem; border-top: 1px dashed var(--line); font-size: .85rem; }
+.fac-total .soll span { font-weight: 400; color: var(--muted); }
+.fac-total .soll b { font-size: .95rem; }
+.pos { color: #2b8a3e !important; }
+.neg { color: var(--danger) !important; }
+:root[data-theme="dark"] .pos { color: #69db7c !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pos { color: #69db7c !important; } }
+
+/* Backup-Erinnerung */
+.banner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem;
+  background: var(--today); border: 1px solid color-mix(in srgb, #f59f00 45%, var(--line)); border-radius: 10px;
+  padding: .6rem .8rem; margin-bottom: .75rem; font-size: .92rem; }
+.banner-actions { display: flex; gap: .4rem; }
+
+/* Mehrere Tage */
+.range-toggle { margin-top: .9rem; padding-bottom: 0 !important; align-self: auto; }
+.range-box { display: flex; flex-direction: column; gap: .4rem; margin-top: .5rem; padding: .6rem; border: 1px dashed var(--line); border-radius: 8px; }
+.range-box > label:first-child { display: flex; align-items: center; gap: .5rem; font-size: .9rem; }
+.range-box .inline-check { align-self: flex-start; padding: 0; }
+.range-box .hint { margin: 0; }
+
+/* Jahresübersicht */
+dialog.wide { width: min(36rem, calc(100vw - 1.5rem)); }
+#year-dialog .dlg-head { gap: .4rem; justify-content: flex-start; }
+#year-dialog .dlg-head .spacer { flex: 1; }
+#year-dialog .nav { padding: .1rem .6rem; font-size: 1.1rem; }
+#year-dialog h4 { margin: 1rem 0 .3rem; font-size: .9rem; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+.ytable { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.ytable th { text-align: left; font-size: .78rem; color: var(--muted); font-weight: 600; padding: .3rem .4rem; border-bottom: 1px solid var(--line); }
+.ytable td { padding: .35rem .4rem; border-bottom: 1px solid var(--line); }
+.ytable .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ytable.months tbody tr { cursor: pointer; }
+.ytable.months tbody tr:hover { background: var(--weekend); }
+.ytable tr.empty td { color: var(--muted); }
+.ytable tr.cur td { background: var(--accent-soft); }
+.ytable tfoot td { font-weight: 600; border-bottom: none; }
+.ytable .swatch.sm { height: 1.4rem; margin-right: .3rem; }
+
+/* Teilen */
+.share-options { display: flex; flex-direction: column; gap: .5rem; }
+.share-options button { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: .15rem;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: .7rem .9rem; }
+.share-options button:hover { border-color: var(--accent); }
+.share-options small { color: var(--muted); }
 
 /* ---------- Chips & Dienste-Knöpfe ---------- */
 .chips { display: flex; flex-wrap: wrap; gap: .35rem; }
@@ -306,7 +364,7 @@ dialog.confirm p { margin: .25rem 0 0; line-height: 1.45; }
 
 /* ---------- Druck ---------- */
 @media print {
-  .topbar, .cal-head button, .hint, #toast, .panel-head button, .fac-total .link { display: none !important; }
+  .topbar, .cal-head button, .hint, #toast, .panel-head button, .fac-total .link, .cal-tools, .banner, .route-link { display: none !important; }
   body { background: #fff; color: #000; }
   main { padding: 0; }
   .plan-layout { grid-template-columns: 13rem 1fr; }
