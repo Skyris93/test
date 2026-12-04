@@ -21,6 +21,7 @@
   --weekend: #f1f3f7;
   --today: #fff6d6;
   --danger: #d93a3a;
+  --pill-ink: 45%; /* Anteil Dienstfarbe in der Schrift der Kalendereinträge */
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -33,6 +34,7 @@
     --accent-soft: #24304a;
     --weekend: #20242e;
     --today: #3a3420;
+    --pill-ink: 0%;
     color-scheme: dark;
   }
 }
@@ -45,6 +47,7 @@
   --accent: #5b8eff;
   --accent-soft: #24304a;
   --weekend: #20242e;
+  --pill-ink: 0%;
   --today: #3a3420;
   color-scheme: dark;
 }
@@ -191,7 +194,7 @@ h2 { margin-top: 0; }
   /* heller Farbton + farbiger Streifen links, Schrift in dunkler Variante der Dienstfarbe */
   background: color-mix(in srgb, var(--c) 20%, var(--panel));
   border-left: 3px solid var(--c);
-  color: color-mix(in srgb, var(--c) 45%, var(--text));
+  color: color-mix(in srgb, var(--c) var(--pill-ink), var(--text));
   border-radius: 4px; padding: .15rem .35rem;
   font-size: .75rem; white-space: nowrap; transition: opacity .15s;
 }
