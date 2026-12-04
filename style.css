@@ -176,7 +176,7 @@ h2 { margin-top: 0; }
 .day .pills { display: flex; flex-direction: column; gap: 3px; }
 .pill {
   display: flex; align-items: center; gap: .3rem; overflow: hidden;
-  background: var(--c); color: #fff; border-radius: 5px; padding: .15rem .35rem;
+  background: var(--c); border-radius: 5px; padding: .15rem .35rem;
   font-size: .75rem; white-space: nowrap; transition: opacity .15s;
 }
 .pill .fdot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--fc); box-shadow: 0 0 0 1.5px #fff; flex: none; }
@@ -184,8 +184,9 @@ h2 { margin-top: 0; }
 .pill b { flex: none; }
 /* leichte, weiche Umrandung, damit die weiße Schrift auch auf hellen Farben lesbar ist */
 .pill b, .pill .t {
-  text-shadow: 0 0 1px rgba(0,0,0,.85), 0 0 2px rgba(0,0,0,.45);
+  text-shadow: var(--ts, none);
 }
+.swatch, .brush { text-shadow: var(--ts, none); }
 .pill .t { opacity: .9; overflow: hidden; text-overflow: ellipsis; }
 .pill.dim { opacity: .22; filter: grayscale(.7); }
 .day.hit {

@@ -57,6 +57,7 @@ let state = migrate(load());
 function migrate(st) {
   for (const s of st.shifts) {
     if (s.credit === undefined) s.credit = (!s.start && /^(urlaub|krank)$/i.test(s.name.trim())) ? 6 : 0;
+    if (!s.textColor) s.textColor = '#ffffff';
     if (s.workdaysOnly === undefined) s.workdaysOnly = !s.start && /^urlaub$/i.test(s.name.trim());
   }
   st.settings ||= { state: '' };
@@ -92,6 +93,11 @@ function textOn(hex) {
   return 1.05 / (L + 0.05) >= 3 ? '#fff' : '#1d2330';
 }
 const fg = (hex) => `color:${textOn(hex)}`;
+// Schriftfarbe eines Dienstes; helle Schrift bekommt eine leichte dunkle Umrandung
+function ink(s) {
+  const c = s.textColor || '#ffffff';
+  return `color:${c};--ts:${textOn(c) === '#1d2330' ? '0 0 1px rgba(0,0,0,.85), 0 0 2px rgba(0,0,0,.45)' : 'none'}`;
+}
 const fmtH = (h) => (Math.round(h * 100) / 100).toLocaleString('de-DE');
 // Stunden und Minuten, z. B. 8,25 → "8 Std. 15 Min."
 function fmtHM(h) {
@@ -342,7 +348,7 @@ function renderCalendar() {
       const s = shiftById(e.shiftId); if (!s) return '';
       const match = !activeFac || matchesKey(e, activeFac);
       const times = s.start && s.end ? `<span class="t">${s.start}–${s.end}</span>` : '';
-      return `<span class="pill ${match ? '' : 'dim'}" style="--c:${s.color};--fc:${facColor(e.facilityId)}"
+      return `<span class="pill ${match ? '' : 'dim'}" style="--c:${s.color};--fc:${facColor(e.facilityId)};${ink(s)}"
         title="${escapeHtml(`${s.name} · ${facName(e.facilityId)}${e.wb ? ` · Wohnbereich ${e.wb}` : ''}`)}">
         <i class="fdot"></i><b>${escapeHtml(s.short)}</b>${e.wb ? `<span class="wb">${escapeHtml(e.wb)}</span>` : ''}${times}</span>`;
     }).join('');
@@ -378,7 +384,7 @@ function renderBreakdown() {
     activeFac ? `Dienste: ${keyName(activeFac)}` : 'Dienste: alle Einrichtungen';
   document.getElementById('breakdown-list').innerHTML = rows.map(({ s, count, hours }) => `
     <li>
-      <span class="swatch sm" style="background:${s.color};${fg(s.color)}">${escapeHtml(s.short)}</span>
+      <span class="swatch sm" style="background:${s.color};${ink(s)}">${escapeHtml(s.short)}</span>
       <span class="bd-name">${escapeHtml(s.name)}${isWork(s) ? `<small>${s.start}–${s.end}</small>` : ''}</span>
       <span class="bd-count">${count}×</span>
       <span class="bd-hours"><b>${fmtH(hours)} h</b>${hmLine(hours)}</span>
@@ -455,7 +461,7 @@ function renderDialog() {
     const times = isWork(s) ? `${s.start}–${s.end} · ${fmtBoth(shiftHours(s))}`
       : shiftHours(s) ? `${fmtBoth(entryHours(e))}${entryHours(e) !== shiftHours(s) ? ` (${holidayName(e.date) || 'Wochenende'})` : ''}` : '';
     return `<li>
-      <span class="swatch" style="background:${s.color};${fg(s.color)}">${escapeHtml(s.short)}</span>
+      <span class="swatch" style="background:${s.color};${ink(s)}">${escapeHtml(s.short)}</span>
       <span class="grow"><b>${escapeHtml(s.name)}</b><br>
         <span class="meta"><i class="dot" style="background:${facColor(e.facilityId)}"></i>${escapeHtml(facName(e.facilityId))}${times ? ' · ' + times : ''}</span></span>
       ${e.facilityId ? `<label class="wb-mini" title="Wohnbereich">WB <input data-wb="${e.id}" value="${escapeHtml(e.wb)}" maxlength="12" list="wb-list" placeholder="–"></label>` : ''}
@@ -481,7 +487,7 @@ function renderDialog() {
     if (!dlgShift && fitting.length === 1) dlgShift = fitting[0].id;
     shiftsEl.innerHTML = fitting.map((s) => {
       const times = s.start && s.end ? ` <small>${s.start}–${s.end}</small>` : '';
-      return `<button class="brush ${dlgShift === s.id ? 'active' : ''}" data-shift="${s.id}" style="--c:${s.color};${fg(s.color)}">
+      return `<button class="brush ${dlgShift === s.id ? 'active' : ''}" data-shift="${s.id}" style="--c:${s.color};${ink(s)}">
         ${escapeHtml(s.short)} · ${escapeHtml(s.name)}${times}</button>`;
     }).join('') + '<button class="chip add" data-new-shift>+ Neuer Dienst</button>';
   }
@@ -542,7 +548,7 @@ document.getElementById('dlg-new-shift').addEventListener('submit', (e) => {
   const f = e.target;
   const s = {
     id: uid(), name: f.name.value.trim(), short: f.short.value.trim(),
-    start: f.start.value, end: f.end.value, pause: Number(f.pause.value) || 0, credit: Number(f.credit.value) || 0, workdaysOnly: f.workdaysOnly.checked, color: f.color.value,
+    start: f.start.value, end: f.end.value, pause: Number(f.pause.value) || 0, credit: Number(f.credit.value) || 0, workdaysOnly: f.workdaysOnly.checked, color: f.color.value, textColor: f.textColor.value,
     facilityIds: dlgFac === NONE ? [] : [dlgFac],
   };
   state.shifts.push(s);
@@ -607,7 +613,7 @@ function renderShifts() {
     const times = isWork(s) ? `${s.start}–${s.end}${s.pause ? `, ${s.pause} min Pause` : ''}`
       : `ohne Uhrzeit${s.workdaysOnly && s.credit ? ', nur an Werktagen' : ''}`;
     return `<li data-id="${s.id}" class="${editingShift === s.id ? 'editing' : ''}">
-      <span class="swatch" style="background:${s.color};${fg(s.color)}">${escapeHtml(s.short)}</span>
+      <span class="swatch" style="background:${s.color};${ink(s)}">${escapeHtml(s.short)}</span>
       <div class="grow">
         <b>${escapeHtml(s.name)}</b> <span class="meta">${times} · ${fmtBoth(shiftHours(s))}</span>
         <div class="tags">${tags}</div>
@@ -627,7 +633,7 @@ shiftForm.addEventListener('submit', async (e) => {
   const data = {
     name: f.name.value.trim(), short: f.short.value.trim(),
     start: f.start.value, end: f.end.value, pause: Number(f.pause.value) || 0, credit: Number(f.credit.value) || 0, workdaysOnly: f.workdaysOnly.checked,
-    color: f.color.value, facilityIds,
+    color: f.color.value, textColor: f.textColor.value, facilityIds,
   };
   if (editingShift) {
     const s = shiftById(editingShift);
@@ -657,7 +663,7 @@ document.getElementById('shift-list').addEventListener('click', async (e) => {
     editingShift = s.id;
     const f = shiftForm;
     f.name.value = s.name; f.short.value = s.short; f.start.value = s.start; f.end.value = s.end;
-    f.pause.value = s.pause; f.credit.value = s.credit || 0; f.workdaysOnly.checked = !!s.workdaysOnly; f.color.value = s.color;
+    f.pause.value = s.pause; f.credit.value = s.credit || 0; f.workdaysOnly.checked = !!s.workdaysOnly; f.color.value = s.color; f.textColor.value = s.textColor || '#ffffff';
     renderShiftFacBoxes(s.facilityIds);
     document.getElementById('shift-form-title').textContent = `Dienst bearbeiten: ${s.name}`;
     document.getElementById('shift-submit').textContent = 'Speichern';
