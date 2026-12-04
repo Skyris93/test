@@ -92,6 +92,17 @@ function textOn(hex) {
   return 1.05 / (L + 0.05) >= 3 ? '#fff' : '#1d2330';
 }
 const fg = (hex) => `color:${textOn(hex)}`;
+// Hintergrund für weiße Schrift: helle Farben so weit abdunkeln, bis Weiß gut lesbar ist (Kontrast ≥ 3:1)
+function bgForWhite(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return hex;
+  const n = parseInt(m[1], 16); let rgb = [n >> 16 & 255, n >> 8 & 255, n & 255];
+  const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const lum = (r) => 0.2126 * lin(r[0]) + 0.7152 * lin(r[1]) + 0.0722 * lin(r[2]);
+  for (let f = 1; f > 0.2 && 1.05 / (lum(rgb) + 0.05) < 3; f -= 0.04) {
+    rgb = [n >> 16 & 255, n >> 8 & 255, n & 255].map((c) => Math.round(c * f));
+  }
+  return '#' + rgb.map((c) => c.toString(16).padStart(2, '0')).join('');
+}
 const fmtH = (h) => (Math.round(h * 100) / 100).toLocaleString('de-DE');
 // Stunden und Minuten, z. B. 8,25 → "8 Std. 15 Min."
 function fmtHM(h) {
@@ -342,7 +353,7 @@ function renderCalendar() {
       const s = shiftById(e.shiftId); if (!s) return '';
       const match = !activeFac || matchesKey(e, activeFac);
       const times = s.start && s.end ? `<span class="t">${s.start}–${s.end}</span>` : '';
-      return `<span class="pill ${match ? '' : 'dim'}" style="--c:${s.color};--fc:${facColor(e.facilityId)}"
+      return `<span class="pill ${match ? '' : 'dim'}" style="--c:${s.color};--fc:${facColor(e.facilityId)};--cb:${bgForWhite(s.color)}"
         title="${escapeHtml(`${s.name} · ${facName(e.facilityId)}${e.wb ? ` · Wohnbereich ${e.wb}` : ''}`)}">
         <i class="fdot"></i><b>${escapeHtml(s.short)}</b>${e.wb ? `<span class="wb">${escapeHtml(e.wb)}</span>` : ''}${times}</span>`;
     }).join('');
