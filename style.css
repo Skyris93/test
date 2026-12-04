@@ -38,12 +38,7 @@
 }
 
 * { box-sizing: border-box; }
-/* Weiße Schrift auf farbigem Grund: schwarze Umrandung, damit sie auch auf grellen Farben lesbar bleibt */
-.pill, .swatch, .brush:not(.eraser) {
-  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000,
-    0 -1px 0 #000, 0 1px 0 #000, -1px 0 0 #000, 1px 0 0 #000;
-}
-.pill .wb { text-shadow: none; }
+/* Schriftfarbe auf farbigem Grund setzt app.js passend zur Farbe (textOn) */
 [hidden] { display: none !important; }
 .lbl-short { display: none; }
 body {
@@ -181,12 +176,17 @@ h2 { margin-top: 0; }
 .day .pills { display: flex; flex-direction: column; gap: 3px; }
 .pill {
   display: flex; align-items: center; gap: .3rem; overflow: hidden;
-  background: var(--c); color: #fff; border-radius: 5px; padding: .15rem .35rem;
+  background: var(--c); border-radius: 5px; padding: .15rem .35rem;
   font-size: .75rem; white-space: nowrap; transition: opacity .15s;
 }
 .pill .fdot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--fc); box-shadow: 0 0 0 1.5px #fff; flex: none; }
 .pill .wb { background: rgba(255,255,255,.9); color: #1d2330; border-radius: 3px; padding: 0 .25rem; font-size: .68rem; font-weight: 700; flex: none; }
 .pill b { flex: none; }
+/* leichte, weiche Umrandung, damit die weiße Schrift auch auf hellen Farben lesbar ist */
+.pill b, .pill .t {
+  text-shadow: var(--ts, none);
+}
+.swatch, .brush { text-shadow: var(--ts, none); }
 .pill .t { opacity: .9; overflow: hidden; text-overflow: ellipsis; }
 .pill.dim { opacity: .22; filter: grayscale(.7); }
 .day.hit {
@@ -286,7 +286,7 @@ dialog.confirm p { margin: .25rem 0 0; line-height: 1.45; }
   main { padding: .6rem; }
   .topbar { padding: .5rem .6rem; }
   .plan-layout { grid-template-columns: 1fr; gap: .6rem; }
-  .fac-panel { position: static; max-height: none; }
+  .fac-panel { position: static; max-height: none; order: 2; }   /* Handy: Kalender oben, Einrichtungen darunter */
   .fac-side { max-height: 11.5rem; }          /* ca. 3 Einrichtungen sichtbar, Rest scrollen */
   .cal-panel { padding: .5rem; }
   .cal-head h2 { min-width: 0; flex: 1; font-size: 1.05rem; }

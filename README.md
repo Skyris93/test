@@ -28,7 +28,7 @@ Nach Änderungen an der App `VERSION` in `sw.js` erhöhen, damit installierte Ap
 - **Rechts** ist ein normaler Monatskalender (Mo–So). Wischen oder Pfeile wechseln den Monat.
 - **Tag antippen** → Einrichtung wählen → Dienst wählen → *Eintragen*.
   Fehlt die Einrichtung oder der Dienst, direkt im Fenster mit „+ Neue Einrichtung“ / „+ Neuer Dienst“ anlegen
-  (Bezeichnung, Kürzel, Zeiten, Pause, Farbe). Optional den **Wohnbereich** angeben (z. B. „A“ oder „2“) –
+  (Bezeichnung, Kürzel, Zeiten, Pause, Farbe, Schriftfarbe). Optional den **Wohnbereich** angeben (z. B. „A“ oder „2“) –
   er erscheint als kleines Kästchen im Kalender. Vorhandene Einträge eines Tages lassen sich dort ändern oder löschen.
 - **Einrichtung links antippen** → ihre Dienste im Kalender leuchten auf, alle anderen verblassen.
   Nochmal antippen oder „Alle anzeigen“ hebt die Auswahl auf.
