@@ -18,7 +18,7 @@ Dazu muss der Ordner über **HTTPS** erreichbar sein (z. B. GitHub Pages, Netlif
 - **iPhone (Safari):** Seite öffnen → Teilen-Symbol → „Zum Home-Bildschirm“.
 
 Danach startet die App mit eigenem Symbol im Vollbild und funktioniert offline.
-Nach Änderungen an der App `VERSION` in `sw.js` erhöhen, damit installierte Apps das Update laden.
+Nach Änderungen an der App `VERSION` in `sw.js` **und** die `?v=`-Nummer bei `style.css`/`app.js` in `index.html` erhöhen, damit installierte Apps das Update laden.
 
 ## So funktioniert's
 
