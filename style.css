@@ -38,12 +38,7 @@
 }
 
 * { box-sizing: border-box; }
-/* Weiße Schrift auf farbigem Grund: schwarze Umrandung, damit sie auch auf grellen Farben lesbar bleibt */
-.pill, .swatch, .brush:not(.eraser) {
-  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000,
-    0 -1px 0 #000, 0 1px 0 #000, -1px 0 0 #000, 1px 0 0 #000;
-}
-.pill .wb { text-shadow: none; }
+/* Schriftfarbe auf farbigem Grund setzt app.js passend zur Farbe (textOn) */
 [hidden] { display: none !important; }
 .lbl-short { display: none; }
 body {
@@ -185,7 +180,7 @@ h2 { margin-top: 0; }
   font-size: .75rem; white-space: nowrap; transition: opacity .15s;
 }
 .pill .fdot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--fc); box-shadow: 0 0 0 1.5px #fff; flex: none; }
-.pill .wb { background: rgba(255,255,255,.9); color: #1d2330; border-radius: 3px; padding: 0 .25rem; font-size: .68rem; font-weight: 700; flex: none; }
+.pill .wb { background: rgba(255,255,255,.9); color: #1d2330; text-shadow: none; border-radius: 3px; padding: 0 .25rem; font-size: .68rem; font-weight: 700; flex: none; }
 .pill b { flex: none; }
 .pill .t { opacity: .9; overflow: hidden; text-overflow: ellipsis; }
 .pill.dim { opacity: .22; filter: grayscale(.7); }

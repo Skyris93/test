@@ -82,6 +82,16 @@ const isAbs = (k) => typeof k === 'string' && k.startsWith(ABS);
 const matchesKey = (e, k) => (isAbs(k) ? e.facilityId == null && ABS + e.shiftId === k : e.facilityId === k);
 const keyName = (k) => (isAbs(k) ? shiftById(k.slice(ABS.length))?.name ?? '?' : facName(k));
 const keyColor = (k) => (isAbs(k) ? shiftById(k.slice(ABS.length))?.color ?? '#8a93a6' : facColor(k));
+// Lesbare Schriftfarbe zur Hintergrundfarbe: dunkel auf hellen Farben, weiß auf dunklen
+function textOn(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '#fff';
+  const n = parseInt(m[1], 16);
+  const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const L = 0.2126 * lin(n >> 16 & 255) + 0.7152 * lin(n >> 8 & 255) + 0.0722 * lin(n & 255);
+  // Weiß, solange es ausreichend Kontrast hat (≥ 3:1), sonst dunkle Schrift
+  return 1.05 / (L + 0.05) >= 3 ? '#fff' : '#1d2330';
+}
+const fg = (hex) => `color:${textOn(hex)}`;
 const fmtH = (h) => (Math.round(h * 100) / 100).toLocaleString('de-DE');
 // Stunden und Minuten, z. B. 8,25 → "8 Std. 15 Min."
 function fmtHM(h) {
@@ -332,7 +342,7 @@ function renderCalendar() {
       const s = shiftById(e.shiftId); if (!s) return '';
       const match = !activeFac || matchesKey(e, activeFac);
       const times = s.start && s.end ? `<span class="t">${s.start}–${s.end}</span>` : '';
-      return `<span class="pill ${match ? '' : 'dim'}" style="--c:${s.color};--fc:${facColor(e.facilityId)}"
+      return `<span class="pill ${match ? '' : 'dim'}" style="--c:${s.color};--fc:${facColor(e.facilityId)};${fg(s.color)}"
         title="${escapeHtml(`${s.name} · ${facName(e.facilityId)}${e.wb ? ` · Wohnbereich ${e.wb}` : ''}`)}">
         <i class="fdot"></i><b>${escapeHtml(s.short)}</b>${e.wb ? `<span class="wb">${escapeHtml(e.wb)}</span>` : ''}${times}</span>`;
     }).join('');
@@ -368,7 +378,7 @@ function renderBreakdown() {
     activeFac ? `Dienste: ${keyName(activeFac)}` : 'Dienste: alle Einrichtungen';
   document.getElementById('breakdown-list').innerHTML = rows.map(({ s, count, hours }) => `
     <li>
-      <span class="swatch sm" style="background:${s.color}">${escapeHtml(s.short)}</span>
+      <span class="swatch sm" style="background:${s.color};${fg(s.color)}">${escapeHtml(s.short)}</span>
       <span class="bd-name">${escapeHtml(s.name)}${isWork(s) ? `<small>${s.start}–${s.end}</small>` : ''}</span>
       <span class="bd-count">${count}×</span>
       <span class="bd-hours"><b>${fmtH(hours)} h</b>${hmLine(hours)}</span>
@@ -445,7 +455,7 @@ function renderDialog() {
     const times = isWork(s) ? `${s.start}–${s.end} · ${fmtBoth(shiftHours(s))}`
       : shiftHours(s) ? `${fmtBoth(entryHours(e))}${entryHours(e) !== shiftHours(s) ? ` (${holidayName(e.date) || 'Wochenende'})` : ''}` : '';
     return `<li>
-      <span class="swatch" style="background:${s.color}">${escapeHtml(s.short)}</span>
+      <span class="swatch" style="background:${s.color};${fg(s.color)}">${escapeHtml(s.short)}</span>
       <span class="grow"><b>${escapeHtml(s.name)}</b><br>
         <span class="meta"><i class="dot" style="background:${facColor(e.facilityId)}"></i>${escapeHtml(facName(e.facilityId))}${times ? ' · ' + times : ''}</span></span>
       ${e.facilityId ? `<label class="wb-mini" title="Wohnbereich">WB <input data-wb="${e.id}" value="${escapeHtml(e.wb)}" maxlength="12" list="wb-list" placeholder="–"></label>` : ''}
@@ -471,7 +481,7 @@ function renderDialog() {
     if (!dlgShift && fitting.length === 1) dlgShift = fitting[0].id;
     shiftsEl.innerHTML = fitting.map((s) => {
       const times = s.start && s.end ? ` <small>${s.start}–${s.end}</small>` : '';
-      return `<button class="brush ${dlgShift === s.id ? 'active' : ''}" data-shift="${s.id}" style="--c:${s.color}">
+      return `<button class="brush ${dlgShift === s.id ? 'active' : ''}" data-shift="${s.id}" style="--c:${s.color};${fg(s.color)}">
         ${escapeHtml(s.short)} · ${escapeHtml(s.name)}${times}</button>`;
     }).join('') + '<button class="chip add" data-new-shift>+ Neuer Dienst</button>';
   }
@@ -597,7 +607,7 @@ function renderShifts() {
     const times = isWork(s) ? `${s.start}–${s.end}${s.pause ? `, ${s.pause} min Pause` : ''}`
       : `ohne Uhrzeit${s.workdaysOnly && s.credit ? ', nur an Werktagen' : ''}`;
     return `<li data-id="${s.id}" class="${editingShift === s.id ? 'editing' : ''}">
-      <span class="swatch" style="background:${s.color}">${escapeHtml(s.short)}</span>
+      <span class="swatch" style="background:${s.color};${fg(s.color)}">${escapeHtml(s.short)}</span>
       <div class="grow">
         <b>${escapeHtml(s.name)}</b> <span class="meta">${times} · ${fmtBoth(shiftHours(s))}</span>
         <div class="tags">${tags}</div>
