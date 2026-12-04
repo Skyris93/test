@@ -61,6 +61,8 @@ function migrate(st) {
     if (s.workdaysOnly === undefined) s.workdaysOnly = !s.start && /^urlaub$/i.test(s.name.trim());
   }
   st.settings ||= { state: '' };
+  st.settings.firstUse ||= new Date().toISOString().slice(0, 10);
+  for (const f of st.facilities) if (f.address === undefined) f.address = '';
   return st;
 }
 let current = new Date(); current.setDate(1);
@@ -237,6 +239,25 @@ function stats(entries) {
   return { hours, count };
 }
 
+const monthKey = (y, m) => `${y}-${pad(m + 1)}`; // m: 0–11
+const entriesOfMonth = (key) => state.entries.filter((e) => e.date.startsWith(key));
+const target = () => Number(state.settings.target) || 0;
+const fmtSigned = (h) => `${h > 0.004 ? '+' : h < -0.004 ? '−' : '±'}${fmtH(Math.abs(h))} h`;
+
+// Stundenkonto: Summe (Ist − Soll) vom Startmonat bis einschließlich Monat `key`
+function kontoUntil(key) {
+  if (!target()) return null;
+  const first = state.settings.kontoStart ||
+    state.entries.reduce((min, e) => (e.date.slice(0, 7) < min ? e.date.slice(0, 7) : min), key);
+  if (first > key) return null;
+  let [y, m] = first.split('-').map(Number); m--;
+  let sum = Number(state.settings.kontoSaldo) || 0;
+  for (let k = monthKey(y, m); k <= key; m++, k = monthKey(y + Math.floor(m / 12), m % 12)) {
+    sum += stats(entriesOfMonth(k)).hours - target();
+  }
+  return sum;
+}
+
 // Einrichtungen: zuerst nach Anzahl Dienste im angezeigten Monat (absteigend), dann alphabetisch
 function sortedFacilities() {
   const counts = {};
@@ -247,6 +268,8 @@ function sortedFacilities() {
     (counts[b.id] || 0) - (counts[a.id] || 0) ||
     a.name.localeCompare(b.name, 'de', { sensitivity: 'base', numeric: true }));
 }
+
+const mapsUrl = (addr) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addr)}`;
 
 function sortEntries(list) {
   return list.slice().sort((a, b) =>
@@ -305,6 +328,13 @@ function renderSidebar() {
     ${Math.round(total.hours * 60) % 60 ? `<small class="hm-total">= ${fmtHM(total.hours)}</small>` : ''}
     <small>${total.count} Dienst${total.count === 1 ? '' : 'e'}${split > 1 ? ` in ${split} Einrichtungen` : ''}${
       absence ? ` + ${fmtBoth(absence)} Urlaub/Krank` : ''}</small>
+    ${target() ? (() => {
+      const diff = total.hours - target(), konto = kontoUntil(monthPrefix());
+      return `<div class="soll">
+        <span>Soll ${fmtH(target())} h</span><span class="${diff < -0.004 ? 'neg' : 'pos'}">${fmtSigned(diff)}</span>
+        ${konto != null ? `<span>Stundenkonto</span><span class="${konto < -0.004 ? 'neg' : 'pos'}"><b>${fmtSigned(konto)}</b></span>` : ''}
+      </div>`;
+    })() : ''}
     ${activeFac ? '<button class="link" id="show-all">Alle anzeigen</button>' : ''}`;
   document.getElementById('show-all')?.addEventListener('click', () => { activeFac = null; renderPlan(); });
 }
@@ -380,6 +410,10 @@ function renderBreakdown() {
   const rows = [...byShift.values()]
     .filter((r) => r.hours > 0 || isWork(r.s))
     .sort((a, b) => b.count - a.count || a.s.name.localeCompare(b.s.name, 'de'));
+  const route = document.getElementById('route-link');
+  const addr = facById(activeFac)?.address;
+  route.hidden = !addr;
+  if (addr) route.href = mapsUrl(addr);
   document.getElementById('breakdown-title').textContent =
     activeFac ? `Dienste: ${keyName(activeFac)}` : 'Dienste: alle Einrichtungen';
   document.getElementById('breakdown-list').innerHTML = rows.map(({ s, count, hours }) => `
@@ -393,22 +427,31 @@ function renderBreakdown() {
 
 function renderPlan() { renderSidebar(); renderBreakdown(); renderCalendar(); }
 
-document.getElementById('prev-month').onclick = () => { current.setMonth(current.getMonth() - 1); renderPlan(); };
-document.getElementById('next-month').onclick = () => { current.setMonth(current.getMonth() + 1); renderPlan(); };
-document.getElementById('today-btn').onclick = () => { current = new Date(); current.setDate(1); renderPlan(); };
+function changeMonth(delta) {
+  current.setMonth(current.getMonth() + delta); renderPlan();
+  const cal = document.getElementById('calendar');
+  cal.classList.remove('slide-l', 'slide-r'); void cal.offsetWidth;
+  cal.classList.add(delta > 0 ? 'slide-l' : 'slide-r');
+}
+function showToday() {
+  const t = document.querySelector('#calendar .day.today'); if (!t) return;
+  const r = t.getBoundingClientRect();
+  if (r.top < 0 || r.bottom > window.innerHeight) t.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+document.getElementById('prev-month').onclick = () => changeMonth(-1);
+document.getElementById('next-month').onclick = () => changeMonth(1);
+document.getElementById('today-btn').onclick = () => { current = new Date(); current.setDate(1); renderPlan(); showToday(); };
 document.getElementById('print-btn').onclick = () => window.print();
 
-// Wischen links/rechts wechselt den Monat
+// Wischen links/rechts wechselt den Monat (auf dem ganzen Kalender-Kasten)
 (() => {
-  const cal = document.getElementById('calendar');
+  const cal = document.querySelector('.cal-panel');
   let x0 = null, y0 = null;
   cal.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
   cal.addEventListener('touchend', (e) => {
     if (x0 == null) return;
     const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      current.setMonth(current.getMonth() + (dx < 0 ? 1 : -1)); renderPlan();
-    }
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) changeMonth(dx < 0 ? 1 : -1);
     x0 = null;
   });
 })();
@@ -438,6 +481,12 @@ function openDay(date) {
   dlgFac = isAbs(activeFac) ? NONE : activeFac;
   dlgShift = isAbs(activeFac) ? activeFac.slice(ABS.length) : null;
   document.getElementById('dlg-wb').value = '';
+  document.getElementById('dlg-multi').checked = false;
+  document.getElementById('dlg-range').hidden = true;
+  document.getElementById('dlg-until').value = '';
+  document.getElementById('dlg-until').min = date;
+  document.getElementById('dlg-skip').checked = false;
+  document.getElementById('dlg-save').textContent = 'Eintragen';
   hideInlineForms();
   renderDialog();
   dlg.showModal();
@@ -463,7 +512,8 @@ function renderDialog() {
     return `<li>
       <span class="swatch" style="background:${s.color};${ink(s)}">${escapeHtml(s.short)}</span>
       <span class="grow"><b>${escapeHtml(s.name)}</b><br>
-        <span class="meta"><i class="dot" style="background:${facColor(e.facilityId)}"></i>${escapeHtml(facName(e.facilityId))}${times ? ' · ' + times : ''}</span></span>
+        <span class="meta"><i class="dot" style="background:${facColor(e.facilityId)}"></i>${escapeHtml(facName(e.facilityId))}${times ? ' · ' + times : ''}</span>${
+          facById(e.facilityId)?.address ? `<br><a class="route-link" href="${escapeHtml(mapsUrl(facById(e.facilityId).address))}" target="_blank" rel="noopener">📍 Route</a>` : ''}</span>
       ${e.facilityId ? `<label class="wb-mini" title="Wohnbereich">WB <input data-wb="${e.id}" value="${escapeHtml(e.wb)}" maxlength="12" list="wb-list" placeholder="–"></label>` : ''}
       <button class="icon" data-del="${e.id}" title="Eintrag löschen">🗑</button>
     </li>`;
@@ -492,6 +542,7 @@ function renderDialog() {
     }).join('') + '<button class="chip add" data-new-shift>+ Neuer Dienst</button>';
   }
   document.getElementById('dlg-save').disabled = !(dlgFac && dlgShift);
+  updateRangeInfo();
 
   // Wohnbereich: nur bei Einrichtungen; Vorschläge aus bisherigen Einträgen
   document.getElementById('dlg-wb-field').hidden = !dlgFac || dlgFac === NONE;
@@ -558,16 +609,52 @@ document.getElementById('dlg-new-shift').addEventListener('submit', (e) => {
   toast(`Dienst „${s.name}“ angelegt.`);
 });
 
+// Tage, die beim Eintragen betroffen sind (ein Tag oder ein Zeitraum)
+function rangeDates() {
+  const multi = document.getElementById('dlg-multi').checked;
+  const until = document.getElementById('dlg-until').value;
+  if (!multi || !until) return [dlgDate];
+  if (until < dlgDate) return [];
+  const skip = document.getElementById('dlg-skip').checked;
+  const out = [];
+  for (let d = parseIso(dlgDate); iso(d) <= until && out.length < 366; d.setDate(d.getDate() + 1)) {
+    if (!skip || isWorkday(iso(d))) out.push(iso(d));
+  }
+  return out;
+}
+function updateRangeInfo() {
+  const info = document.getElementById('dlg-range-info');
+  if (document.getElementById('dlg-range').hidden) return;
+  const until = document.getElementById('dlg-until').value;
+  const n = rangeDates().length;
+  info.textContent = !until ? 'Wähle das Enddatum.' : until < dlgDate ? 'Das Enddatum liegt vor dem Starttag.' : `${n} Tag${n === 1 ? '' : 'e'} werden eingetragen.`;
+  document.getElementById('dlg-save').textContent = until && n > 1 ? `${n} Tage eintragen` : 'Eintragen';
+}
+document.getElementById('dlg-multi').addEventListener('change', (e) => {
+  document.getElementById('dlg-range').hidden = !e.target.checked;
+  // Urlaub & Co. zählen nur an Werktagen – dann Wochenenden gleich auslassen
+  if (e.target.checked) document.getElementById('dlg-skip').checked = !!shiftById(dlgShift)?.workdaysOnly;
+  else document.getElementById('dlg-save').textContent = 'Eintragen';
+  updateRangeInfo();
+});
+document.getElementById('dlg-until').addEventListener('input', updateRangeInfo);
+document.getElementById('dlg-skip').addEventListener('change', updateRangeInfo);
+
 document.getElementById('dlg-save').onclick = () => {
   if (!dlgFac || !dlgShift) return;
   const facilityId = dlgFac === NONE ? null : dlgFac;
-  if (state.entries.some((e) => e.date === dlgDate && e.shiftId === dlgShift && e.facilityId === facilityId)) {
-    toast('Dieser Dienst ist an dem Tag schon eingetragen.'); return;
-  }
+  const dates = rangeDates();
+  if (!dates.length) { toast('Bitte ein gültiges Enddatum wählen.'); return; }
   const wb = facilityId ? document.getElementById('dlg-wb').value.trim() : '';
-  state.entries.push({ id: uid(), date: dlgDate, facilityId, shiftId: dlgShift, ...(wb ? { wb } : {}) });
+  let added = 0;
+  for (const date of dates) {
+    if (state.entries.some((e) => e.date === date && e.shiftId === dlgShift && e.facilityId === facilityId)) continue;
+    state.entries.push({ id: uid(), date, facilityId, shiftId: dlgShift, ...(wb ? { wb } : {}) });
+    added++;
+  }
+  if (!added) { toast(dates.length > 1 ? 'Diese Tage sind schon eingetragen.' : 'Dieser Dienst ist an dem Tag schon eingetragen.'); return; }
   save(); dlg.close(); renderPlan();
-  toast('Dienst eingetragen.');
+  toast(dates.length > 1 ? `Dienst an ${added} Tag${added === 1 ? '' : 'en'} eingetragen.` : 'Dienst eingetragen.');
 };
 
 /* ---------- Einrichtung aus der Seitenleiste anlegen ---------- */
@@ -690,7 +777,9 @@ function renderFacilities() {
     return `<li data-id="${f.id}">
       <input type="color" data-field="color" value="${f.color}" aria-label="Farbe">
       <input class="grow" data-field="name" value="${escapeHtml(f.name)}">
-      <input class="grow" data-field="note" value="${escapeHtml(f.note)}" placeholder="Station / Adresse">
+      <input class="grow" data-field="note" value="${escapeHtml(f.note)}" placeholder="Station / Notiz">
+      <input class="grow" data-field="address" value="${escapeHtml(f.address || '')}" placeholder="Adresse für Navigation">
+      ${f.address ? `<a class="route-link" href="${escapeHtml(mapsUrl(f.address))}" target="_blank" rel="noopener" title="Route in Google Maps">📍</a>` : ''}
       <span class="meta">${n} Dienst${n === 1 ? '' : 'e'}</span>
       <button class="icon" data-del title="Löschen">✕</button>
     </li>`;
@@ -700,8 +789,8 @@ function renderFacilities() {
 document.getElementById('fac-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target;
-  state.facilities.push({ id: uid(), name: f.name.value.trim(), note: f.note.value.trim(), color: f.color.value });
-  save(); f.name.value = ''; f.note.value = ''; f.name.focus(); renderFacilities();
+  state.facilities.push({ id: uid(), name: f.name.value.trim(), note: f.note.value.trim(), address: f.address.value.trim(), color: f.color.value });
+  save(); f.name.value = ''; f.note.value = ''; f.address.value = ''; f.name.focus(); renderFacilities();
 });
 
 document.getElementById('fac-list').addEventListener('change', (e) => {
@@ -710,6 +799,7 @@ document.getElementById('fac-list').addEventListener('change', (e) => {
   if (!fac || !field) return;
   fac[field] = field === 'color' ? e.target.value : e.target.value.trim();
   save();
+  if (field === 'address') renderFacilities();
 });
 
 document.getElementById('fac-list').addEventListener('click', async (e) => {
@@ -736,9 +826,52 @@ function download(name, content, type) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-document.getElementById('export-json').onclick = () =>
-  download(`dienstplan-backup-${iso(new Date())}.json`, JSON.stringify(state, null, 2), 'application/json');
-document.getElementById('copy-json').onclick = () => copyText(JSON.stringify(state), 'Backup kopiert. Füge es z. B. in eine Notiz ein.');
+function markBackup() {
+  state.settings.lastBackup = iso(new Date()); delete state.settings.backupSnooze;
+  save(); renderBackupInfo();
+}
+const backupName = () => `dienstplan-backup-${iso(new Date())}.json`;
+document.getElementById('export-json').onclick = () => {
+  download(backupName(), JSON.stringify(state, null, 2), 'application/json'); markBackup();
+};
+document.getElementById('copy-json').onclick = async () => {
+  await copyText(JSON.stringify(state), 'Backup kopiert. Füge es z. B. in eine Notiz ein.'); markBackup();
+};
+document.getElementById('share-json').onclick = async () => {
+  if (await shareFile(new File([JSON.stringify(state, null, 2)], backupName(), { type: 'application/json' }), 'Dienstplan-Backup')) markBackup();
+};
+
+// Teilen über das Handy-Menü (WhatsApp, Drive, Kalender …); false, wenn nicht möglich/abgebrochen
+async function shareFile(file, title) {
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title }); return true; }
+    catch (e) { if (e.name === 'AbortError') return false; }
+  }
+  if (EMBEDDED) { toast('Teilen geht nur in der installierten App.'); return false; }
+  download(file.name, file, file.type); return true;
+}
+
+// Backup-Erinnerung
+const daysSince = (d) => Math.floor((Date.now() - parseIso(d).getTime()) / 864e5);
+function renderBackupInfo() {
+  const st = state.settings, last = st.lastBackup;
+  document.getElementById('last-backup').textContent = last
+    ? `Letztes Backup: ${parseIso(last).toLocaleDateString('de-DE')} (vor ${daysSince(last)} Tag${daysSince(last) === 1 ? '' : 'en'}).`
+    : 'Noch kein Backup gemacht.';
+  const age = daysSince(last || st.firstUse);
+  const due = state.entries.length > 0 && age >= 14 && !(st.backupSnooze && st.backupSnooze > iso(new Date()));
+  document.getElementById('backup-banner').hidden = !due;
+  if (due) document.getElementById('backup-banner-text').textContent = last
+    ? `💾 Dein letztes Backup ist ${age} Tage alt.` : '💾 Du hast noch kein Backup deiner Dienste gemacht.';
+}
+document.getElementById('backup-now').onclick = () => {
+  document.querySelector('.tab[data-view="daten"]').click();
+  document.getElementById('export-json').closest('.data-actions').scrollIntoView({ behavior: 'smooth', block: 'center' });
+};
+document.getElementById('backup-later').onclick = () => {
+  const d = new Date(); d.setDate(d.getDate() + 7);
+  state.settings.backupSnooze = iso(d); save(); renderBackupInfo();
+};
 
 async function importBackup(text) {
   try {
@@ -778,6 +911,194 @@ stateSel.addEventListener('change', () => {
   toast('Bundesland gespeichert.');
 });
 
+const themeSel = document.getElementById('theme-select');
+function applyTheme() {
+  const t = state.settings.theme || '';
+  if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+  const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#1c2029' : '#2f6fed');
+}
+themeSel.addEventListener('change', () => { state.settings.theme = themeSel.value; save(); applyTheme(); });
+
+const settingInputs = { 'target-hours': 'target', 'konto-start': 'kontoStart', 'konto-saldo': 'kontoSaldo' };
+for (const [id, key] of Object.entries(settingInputs)) {
+  document.getElementById(id).addEventListener('change', (e) => {
+    const v = e.target.value.trim();
+    if (v === '') delete state.settings[key];
+    else state.settings[key] = key === 'kontoStart' ? v : Number(v.replace(',', '.'));
+    save(); renderPlan(); toast('Gespeichert.');
+  });
+}
+
+/* ---------- Jahresübersicht ---------- */
+
+const yearDlg = document.getElementById('year-dialog');
+let yearShown = new Date().getFullYear();
+function renderYear() {
+  const y = yearShown;
+  document.getElementById('year-title').textContent = `Jahr ${y}`;
+  const all = state.entries.filter((e) => e.date.startsWith(y + '-'));
+  const t = target();
+  let rows = '', sumH = 0, sumC = 0;
+  for (let m = 0; m < 12; m++) {
+    const key = monthKey(y, m), list = entriesOfMonth(key);
+    const { hours, count } = stats(list);
+    sumH += hours; sumC += count;
+    const diff = hours - t;
+    rows += `<tr data-month="${key}" class="${key === monthPrefix() ? 'cur' : ''} ${list.length ? '' : 'empty'}">
+      <td>${MONTHS[m]}</td><td class="num">${count || '–'}</td><td class="num"><b>${hours ? fmtH(hours) + ' h' : '–'}</b></td>
+      ${t ? `<td class="num ${list.length ? (diff < -0.004 ? 'neg' : 'pos') : ''}">${list.length ? fmtSigned(diff) : ''}</td>` : ''}</tr>`;
+  }
+  const konto = t ? kontoUntil(monthKey(y, 11)) : null;
+  const facRows = state.facilities.map((f) => ({ f, ...stats(all.filter((e) => e.facilityId === f.id)) }))
+    .filter((r) => r.hours || r.count).sort((a, b) => b.hours - a.hours)
+    .map(({ f, hours, count }) => `<tr><td><i class="dot" style="background:${f.color}"></i>${escapeHtml(f.name)}</td>
+      <td class="num">${count} Dienst${count === 1 ? '' : 'e'}</td><td class="num"><b>${fmtH(hours)} h</b></td></tr>`).join('');
+  const absRows = state.shifts.filter((s) => !isWork(s) && Number(s.credit) > 0).map((s) => {
+    const list = all.filter((e) => e.shiftId === s.id);
+    const days = list.filter((e) => entryHours(e) > 0).length;
+    return list.length ? `<tr><td><span class="swatch sm" style="background:${s.color};${ink(s)}">${escapeHtml(s.short)}</span> ${escapeHtml(s.name)}</td>
+      <td class="num">${days} Tag${days === 1 ? '' : 'e'}</td><td class="num"><b>${fmtH(stats(list).hours)} h</b></td></tr>` : '';
+  }).join('');
+  document.getElementById('year-body').innerHTML = `
+    <table class="ytable months">
+      <thead><tr><th>Monat</th><th class="num">Dienste</th><th class="num">Stunden</th>${t ? '<th class="num">± Soll</th>' : ''}</tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr><td>Gesamt</td><td class="num">${sumC}</td><td class="num"><b>${fmtH(sumH)} h</b></td>${t ? '<td></td>' : ''}</tr>
+      ${konto != null ? `<tr><td colspan="3">Stundenkonto Ende ${y}</td><td class="num ${konto < -0.004 ? 'neg' : 'pos'}"><b>${fmtSigned(konto)}</b></td></tr>` : ''}</tfoot>
+    </table>
+    ${facRows ? `<h4>Einrichtungen</h4><table class="ytable"><tbody>${facRows}</tbody></table>` : ''}
+    ${absRows ? `<h4>Urlaub &amp; Krank</h4><table class="ytable"><tbody>${absRows}</tbody></table>` : ''}
+    <p class="hint">Tippe auf einen Monat, um ihn im Kalender zu öffnen.</p>`;
+}
+document.getElementById('year-btn').onclick = () => { yearShown = current.getFullYear(); renderYear(); yearDlg.showModal(); };
+document.getElementById('year-prev').onclick = () => { yearShown--; renderYear(); };
+document.getElementById('year-next').onclick = () => { yearShown++; renderYear(); };
+document.getElementById('year-close').onclick = () => yearDlg.close();
+yearDlg.addEventListener('click', (e) => {
+  if (e.target === yearDlg) { yearDlg.close(); return; }
+  const tr = e.target.closest('tr[data-month]'); if (!tr) return;
+  const [y, m] = tr.dataset.month.split('-').map(Number);
+  current = new Date(y, m - 1, 1); yearDlg.close(); renderPlan();
+});
+
+/* ---------- Teilen: Bild, Liste, Kalender (.ics) ---------- */
+
+const shareDlg = document.getElementById('share-dialog');
+document.getElementById('share-btn').onclick = () => {
+  document.getElementById('share-title').textContent = `${MONTHS[current.getMonth()]} ${current.getFullYear()} teilen`;
+  document.getElementById('share-hint').textContent = monthEntries().length ? '' : 'In diesem Monat ist noch nichts eingetragen.';
+  shareDlg.showModal();
+};
+document.getElementById('share-close').onclick = () => shareDlg.close();
+shareDlg.addEventListener('click', (e) => { if (e.target === shareDlg) shareDlg.close(); });
+
+function monthListText() {
+  const lines = [`Dienstplan ${MONTHS[current.getMonth()]} ${current.getFullYear()}`, ''];
+  const list = monthEntries().sort((a, b) => a.date.localeCompare(b.date) ||
+    (shiftById(a.shiftId)?.start || '').localeCompare(shiftById(b.shiftId)?.start || ''));
+  for (const e of list) {
+    const s = shiftById(e.shiftId); if (!s) continue;
+    const d = parseIso(e.date);
+    const where = e.facilityId ? ` – ${facName(e.facilityId)}${e.wb ? ` (WB ${e.wb})` : ''}` : '';
+    lines.push(`${WEEKDAYS[d.getDay()]} ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.  ${s.name}${isWork(s) ? ` ${s.start}–${s.end}` : ''}${where}`);
+  }
+  const tot = stats(monthEntries());
+  lines.push('', `Gesamt: ${fmtH(tot.hours)} h, ${tot.count} Dienste`);
+  return lines.join('\n');
+}
+document.getElementById('share-text').onclick = async () => {
+  const text = monthListText();
+  if (navigator.share && !EMBEDDED) {
+    try { await navigator.share({ text }); shareDlg.close(); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  shareDlg.close(); await copyText(text, 'Liste kopiert – z. B. in WhatsApp einfügen.');
+};
+
+const icsDate = (date, time) => date.replace(/-/g, '') + (time ? 'T' + time.replace(':', '') + '00' : '');
+const icsEsc = (t) => String(t).replace(/([\\;,])/g, '\\$1').replace(/\n/g, '\\n');
+function monthIcs() {
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const ev = [];
+  for (const e of monthEntries()) {
+    const s = shiftById(e.shiftId); if (!s) continue;
+    if (!isWork(s) && !entryHours(e)) continue; // Frei usw. nicht in den Kalender
+    const where = e.facilityId ? facName(e.facilityId) : '';
+    const lines = ['BEGIN:VEVENT', `UID:${e.id}@mein-dienstplan`, `DTSTAMP:${stamp}`,
+      `SUMMARY:${icsEsc(s.name + (where ? ' – ' + where : '') + (e.wb ? ` (WB ${e.wb})` : ''))}`];
+    if (isWork(s)) {
+      const end = parseIso(e.date); if (s.end <= s.start) end.setDate(end.getDate() + 1);
+      lines.push(`DTSTART:${icsDate(e.date, s.start)}`, `DTEND:${icsDate(iso(end), s.end)}`);
+      const addr = facById(e.facilityId)?.address;
+      if (addr) lines.push(`LOCATION:${icsEsc(addr)}`);
+      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(s.name)}`, 'TRIGGER:-PT1H', 'END:VALARM');
+    } else {
+      const next = parseIso(e.date); next.setDate(next.getDate() + 1);
+      lines.push(`DTSTART;VALUE=DATE:${icsDate(e.date)}`, `DTEND;VALUE=DATE:${icsDate(iso(next))}`, 'TRANSP:TRANSPARENT');
+    }
+    ev.push(...lines, 'END:VEVENT');
+  }
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mein Dienstplan//DE', 'CALSCALE:GREGORIAN', ...ev, 'END:VCALENDAR'].join('\r\n');
+}
+document.getElementById('share-ics').onclick = async () => {
+  if (!monthEntries().length) { toast('In diesem Monat ist nichts eingetragen.'); return; }
+  const file = new File([monthIcs()], `dienste-${monthPrefix()}.ics`, { type: 'text/calendar' });
+  if (await shareFile(file, 'Dienste')) {
+    shareDlg.close();
+    toast('Öffne die Datei mit deinem Kalender, um die Dienste zu übernehmen.');
+  }
+};
+
+// Monatskalender als Bild zeichnen
+function monthImage() {
+  const css = getComputedStyle(document.documentElement);
+  const C = (v) => css.getPropertyValue(v).trim();
+  const y = current.getFullYear(), m = current.getMonth(), n = new Date(y, m + 1, 0).getDate();
+  const lead = (new Date(y, m, 1).getDay() + 6) % 7, rows = Math.ceil((lead + n) / 7);
+  const byDate = {}; for (const e of monthEntries()) (byDate[e.date] ||= []).push(e);
+  const maxPills = Math.max(1, ...Object.values(byDate).map((l) => l.length));
+  const S = 2, CW = 150, W = 7 * CW + 40, cellH = 46 + maxPills * 34, head = 110;
+  const tot = stats(monthEntries());
+  const H = head + rows * cellH + 70;
+  const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
+  const g = cv.getContext('2d'); g.scale(S, S);
+  const font = (w, px) => `${w} ${px}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  const box = (x, yy, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, yy, w, h, r); else g.rect(x, yy, w, h); };
+  g.fillStyle = C('--bg'); g.fillRect(0, 0, W, H);
+  g.fillStyle = C('--text'); g.font = font(700, 30); g.fillText(`${MONTHS[m]} ${y}`, 20, 52);
+  ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].forEach((w, i) => {
+    g.fillStyle = i > 4 ? C('--danger') : C('--muted'); g.font = font(600, 18);
+    g.textAlign = 'center'; g.fillText(w, 20 + i * CW + CW / 2, head - 14); g.textAlign = 'left';
+  });
+  for (let d = 1; d <= n; d++) {
+    const idx = lead + d - 1, x = 20 + (idx % 7) * CW, yy = head + Math.floor(idx / 7) * cellH;
+    const date = `${y}-${pad(m + 1)}-${pad(d)}`, red = idx % 7 > 4 || holidayName(date);
+    box(x + 2, yy + 2, CW - 4, cellH - 4, 10); g.fillStyle = red ? C('--weekend') : C('--panel'); g.fill();
+    g.strokeStyle = C('--line'); g.lineWidth = 1; g.stroke();
+    g.fillStyle = red ? C('--danger') : C('--text'); g.font = font(700, 18); g.fillText(String(d), x + 12, yy + 28);
+    sortEntries(byDate[date] || []).forEach((e, i) => {
+      const s = shiftById(e.shiftId); if (!s) return;
+      const py = yy + 40 + i * 34;
+      box(x + 8, py, CW - 16, 28, 6); g.fillStyle = s.color; g.fill();
+      const tc = s.textColor || '#ffffff';
+      g.fillStyle = tc; g.font = font(700, 16);
+      const label = s.short + (e.wb ? ` · ${e.wb}` : '');
+      if (textOn(tc) === '#1d2330') { // helle Schrift: leichte Umrandung wie im Kalender
+        g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 2.5; g.lineJoin = 'round';
+        g.strokeText(label, x + 16, py + 20, CW - 32);
+      }
+      g.fillText(label, x + 16, py + 20, CW - 32);
+    });
+  }
+  g.fillStyle = C('--text'); g.font = font(600, 20);
+  g.fillText(`Gesamt: ${fmtH(tot.hours)} h · ${tot.count} Dienste`, 20, H - 28);
+  return new Promise((res) => cv.toBlob(res, 'image/png'));
+}
+document.getElementById('share-image').onclick = async () => {
+  const blob = await monthImage();
+  if (await shareFile(new File([blob], `dienstplan-${monthPrefix()}.png`, { type: 'image/png' }), 'Dienstplan')) shareDlg.close();
+};
+
 /* ---------- Installierbare App (PWA) ---------- */
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !EMBEDDED) {
@@ -791,13 +1112,21 @@ if (EMBEDDED) {
   document.getElementById('export-json').hidden = true;
   document.getElementById('csv-btn').textContent = 'CSV kopieren';
 }
+document.getElementById('share-json').hidden = EMBEDDED || !navigator.canShare;
 
 function render() {
   state = migrate(state);
   stateSel.value = state.settings.state || '';
+  themeSel.value = state.settings.theme || '';
+  document.getElementById('target-hours').value = state.settings.target ?? '';
+  document.getElementById('konto-start').value = state.settings.kontoStart ?? '';
+  document.getElementById('konto-saldo').value = state.settings.kontoSaldo ?? '';
+  applyTheme();
+  renderBackupInfo();
   renderPlan();
   if (!editingShift) resetShiftForm();
   renderShifts();
   renderFacilities();
 }
 render();
+requestAnimationFrame(showToday);

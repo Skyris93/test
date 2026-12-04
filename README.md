@@ -43,7 +43,14 @@ Nach Änderungen an der App `VERSION` in `sw.js` erhöhen, damit installierte Ap
 - Feiertage je Bundesland (Einstellungen) werden im Kalender angezeigt
 - Rote Markierung am Tag, wenn mehrere Dienste eingetragen sind
 - Drucken (Querformat), CSV-Export als Dienstliste (Datum, Einrichtung, Dienst, Zeiten, Stunden)
-- JSON-Backup und -Import
+- **Mehrere Tage auf einmal** eintragen (z. B. Urlaub als Zeitraum, Wochenenden/Feiertage auslassen)
+- **Teilen:** Monat als Bild oder Liste (WhatsApp) oder als Kalenderdatei (.ics) für Google-/Samsung-Kalender mit Erinnerung
+- **Stundenkonto:** Sollstunden pro Monat, Differenz und laufendes Plus/Minus (Einstellungen)
+- **Jahresübersicht:** Stunden pro Monat, pro Einrichtung, Urlaubs- und Krankheitstage
+- **Adresse pro Einrichtung** mit Route-Link zu Google Maps
+- Monat wechseln per Wischen, heutiger Tag hervorgehoben
+- Hell/Dunkel/Automatisch einstellbar
+- JSON-Backup und -Import, Teilen des Backups, Erinnerung nach 14 Tagen ohne Backup
 
 ## Daten
 

@@ -28,6 +28,13 @@
   <main>
     <!-- KALENDER -->
     <section id="view-plan" class="view active">
+      <div id="backup-banner" class="banner" hidden>
+        <span id="backup-banner-text"></span>
+        <span class="banner-actions">
+          <button id="backup-now" class="small">Jetzt sichern</button>
+          <button id="backup-later" class="secondary small">Später</button>
+        </span>
+      </div>
       <div class="plan-layout">
         <!-- Einrichtungen (links) -->
         <aside class="fac-panel">
@@ -38,6 +45,7 @@
           <ul id="fac-side" class="fac-side"></ul>
           <section class="breakdown" id="breakdown" aria-live="polite">
             <h3 id="breakdown-title"></h3>
+            <a id="route-link" class="route-link" target="_blank" rel="noopener" hidden>📍 Route zur Einrichtung</a>
             <ul id="breakdown-list"></ul>
           </section>
           <div class="fac-total" id="fac-total"></div>
@@ -58,7 +66,11 @@
             <span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span class="we">Sa</span><span class="we">So</span>
           </div>
           <div id="calendar" class="calendar"></div>
-          <p class="hint">Tippe auf einen Tag, um einen Dienst einzutragen. Tippe in der Liste auf eine Einrichtung, um ihre Dienste hervorzuheben.</p>
+          <div class="cal-tools">
+            <button id="year-btn" class="secondary small">📊 Jahresübersicht</button>
+            <button id="share-btn" class="secondary small">📤 Teilen / Kalender</button>
+          </div>
+          <p class="hint">Tippe auf einen Tag, um einen Dienst einzutragen. Wische nach links oder rechts, um den Monat zu wechseln. Tippe in der Liste auf eine Einrichtung, um ihre Dienste hervorzuheben.</p>
         </section>
       </div>
     </section>
@@ -97,7 +109,8 @@
       <h2>Einrichtungen</h2>
       <form id="fac-form" class="row-form">
         <input name="name" placeholder="Name der Einrichtung" required>
-        <input name="note" placeholder="Station / Adresse (optional)">
+        <input name="note" placeholder="Station / Notiz (optional)">
+        <input name="address" placeholder="Adresse für Navigation (optional)">
         <input name="color" type="color" value="#2f6fed" aria-label="Farbe">
         <button type="submit">Hinzufügen</button>
       </form>
@@ -112,12 +125,35 @@
           <select id="state-select"></select>
         </label>
         <p class="hint">Urlaub zählt nur an Werktagen (Mo–Fr, keine Feiertage). Krank zählt jeden Tag.</p>
+        <label>Darstellung
+          <select id="theme-select">
+            <option value="">Automatisch (wie das Handy)</option>
+            <option value="light">Hell</option>
+            <option value="dark">Dunkel</option>
+          </select>
+        </label>
+      </div>
+
+      <h2 style="margin-top:1.5rem">Stundenkonto</h2>
+      <div class="card settings">
+        <label>Sollstunden pro Monat (laut Vertrag)
+          <input id="target-hours" type="number" min="0" step="0.5" placeholder="z. B. 130" inputmode="decimal">
+        </label>
+        <label>Stundenkonto zählen ab Monat
+          <input id="konto-start" type="month">
+        </label>
+        <label>Startsaldo in Stunden (z. B. 12 oder -4,5)
+          <input id="konto-saldo" type="number" step="0.25" inputmode="decimal" placeholder="0">
+        </label>
+        <p class="hint">Leer lassen, wenn du kein Stundenkonto brauchst. Urlaub und Krank zählen mit ihren Stunden zum Ist.</p>
       </div>
 
       <h2 style="margin-top:1.5rem">Daten</h2>
       <p>Alle Daten werden nur lokal in diesem Browser gespeichert. Mache regelmäßig ein Backup.</p>
+      <p class="hint" id="last-backup"></p>
       <div class="data-actions">
         <button id="export-json">Backup herunterladen (JSON)</button>
+        <button id="share-json" class="secondary" hidden>Backup teilen / speichern</button>
         <button id="copy-json" class="secondary">Backup als Text kopieren</button>
         <label class="button secondary">Backup einspielen
           <input id="import-json" type="file" accept="application/json" hidden>
@@ -176,6 +212,13 @@
       </label>
       <datalist id="wb-list"></datalist>
 
+      <label class="inline-check range-toggle"><input type="checkbox" id="dlg-multi"> Für mehrere Tage eintragen</label>
+      <div id="dlg-range" class="range-box" hidden>
+        <label>bis einschließlich <input type="date" id="dlg-until"></label>
+        <label class="inline-check"><input type="checkbox" id="dlg-skip"> Wochenenden und Feiertage auslassen</label>
+        <span id="dlg-range-info" class="hint"></span>
+      </div>
+
       <div class="dlg-actions">
         <button id="dlg-save" disabled>Eintragen</button>
       </div>
@@ -204,6 +247,32 @@
       <button type="button" id="confirm-cancel" class="secondary">Abbrechen</button>
       <button type="button" id="confirm-ok" class="danger">Löschen</button>
     </div>
+  </dialog>
+
+  <!-- Jahresübersicht -->
+  <dialog id="year-dialog" class="wide">
+    <div class="dlg-head">
+      <button class="nav small" id="year-prev" aria-label="Vorheriges Jahr">‹</button>
+      <h3 id="year-title"></h3>
+      <button class="nav small" id="year-next" aria-label="Nächstes Jahr">›</button>
+      <span class="spacer"></span>
+      <button class="icon close" id="year-close" aria-label="Schließen">✕</button>
+    </div>
+    <div id="year-body"></div>
+  </dialog>
+
+  <!-- Teilen -->
+  <dialog id="share-dialog">
+    <div class="dlg-head">
+      <h3 id="share-title">Teilen</h3>
+      <button class="icon close" id="share-close" aria-label="Schließen">✕</button>
+    </div>
+    <div class="share-options">
+      <button id="share-image"><b>🖼 Als Bild</b><small>Monatskalender als Bild, z. B. für WhatsApp</small></button>
+      <button id="share-text"><b>📝 Als Liste</b><small>Alle Dienste des Monats als Text</small></button>
+      <button id="share-ics"><b>📅 In Handy-Kalender</b><small>Google- oder Samsung-Kalender, mit Erinnerung 1 Std. vorher</small></button>
+    </div>
+    <p class="hint" id="share-hint"></p>
   </dialog>
 
   <div id="toast" role="status"></div>
