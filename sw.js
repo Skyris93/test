@@ -1,6 +1,6 @@
 // Service Worker: speichert die App für die Offline-Nutzung.
 // Bei jeder Änderung an der App VERSION erhöhen, damit Handys die neue Version laden.
-const VERSION = 'dienstplan-v2';
+const VERSION = 'dienstplan-v3';
 const FILES = [
   './', './index.html', './style.css', './app.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',

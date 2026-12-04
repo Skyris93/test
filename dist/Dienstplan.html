@@ -188,11 +188,15 @@ h2 { margin-top: 0; }
 .day .pills { display: flex; flex-direction: column; gap: 3px; }
 .pill {
   display: flex; align-items: center; gap: .3rem; overflow: hidden;
-  background: var(--c); color: #fff; border-radius: 5px; padding: .15rem .35rem;
+  /* heller Farbton + farbiger Streifen links, Schrift in dunkler Variante der Dienstfarbe */
+  background: color-mix(in srgb, var(--c) 20%, var(--panel));
+  border-left: 3px solid var(--c);
+  color: color-mix(in srgb, var(--c) 45%, var(--text));
+  border-radius: 4px; padding: .15rem .35rem;
   font-size: .75rem; white-space: nowrap; transition: opacity .15s;
 }
-.pill .fdot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--fc); box-shadow: 0 0 0 1.5px #fff; flex: none; }
-.pill .wb { background: rgba(255,255,255,.9); color: #1d2330; text-shadow: none; border-radius: 3px; padding: 0 .25rem; font-size: .68rem; font-weight: 700; flex: none; }
+.pill .fdot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--fc); box-shadow: 0 0 0 1.5px var(--panel); flex: none; }
+.pill .wb { background: var(--panel); color: var(--text); border-radius: 3px; padding: 0 .25rem; font-size: .68rem; font-weight: 700; flex: none; }
 .pill b { flex: none; }
 .pill .t { opacity: .9; overflow: hidden; text-overflow: ellipsis; }
 .pill.dim { opacity: .22; filter: grayscale(.7); }
@@ -863,7 +867,7 @@ function renderCalendar() {
       const s = shiftById(e.shiftId); if (!s) return '';
       const match = !activeFac || matchesKey(e, activeFac);
       const times = s.start && s.end ? `<span class="t">${s.start}–${s.end}</span>` : '';
-      return `<span class="pill ${match ? '' : 'dim'}" style="--c:${s.color};--fc:${facColor(e.facilityId)};${fg(s.color)}"
+      return `<span class="pill ${match ? '' : 'dim'}" style="--c:${s.color};--fc:${facColor(e.facilityId)}"
         title="${escapeHtml(`${s.name} · ${facName(e.facilityId)}${e.wb ? ` · Wohnbereich ${e.wb}` : ''}`)}">
         <i class="fdot"></i><b>${escapeHtml(s.short)}</b>${e.wb ? `<span class="wb">${escapeHtml(e.wb)}</span>` : ''}${times}</span>`;
     }).join('');

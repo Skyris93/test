@@ -342,7 +342,7 @@ function renderCalendar() {
       const s = shiftById(e.shiftId); if (!s) return '';
       const match = !activeFac || matchesKey(e, activeFac);
       const times = s.start && s.end ? `<span class="t">${s.start}–${s.end}</span>` : '';
-      return `<span class="pill ${match ? '' : 'dim'}" style="--c:${s.color};--fc:${facColor(e.facilityId)};${fg(s.color)}"
+      return `<span class="pill ${match ? '' : 'dim'}" style="--c:${s.color};--fc:${facColor(e.facilityId)}"
         title="${escapeHtml(`${s.name} · ${facName(e.facilityId)}${e.wb ? ` · Wohnbereich ${e.wb}` : ''}`)}">
         <i class="fdot"></i><b>${escapeHtml(s.short)}</b>${e.wb ? `<span class="wb">${escapeHtml(e.wb)}</span>` : ''}${times}</span>`;
     }).join('');
