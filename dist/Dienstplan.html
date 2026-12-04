@@ -298,7 +298,7 @@ dialog.confirm p { margin: .25rem 0 0; line-height: 1.45; }
   main { padding: .6rem; }
   .topbar { padding: .5rem .6rem; }
   .plan-layout { grid-template-columns: 1fr; gap: .6rem; }
-  .fac-panel { position: static; max-height: none; }
+  .fac-panel { position: static; max-height: none; order: 2; }   /* Handy: Kalender oben, Einrichtungen darunter */
   .fac-side { max-height: 11.5rem; }          /* ca. 3 Einrichtungen sichtbar, Rest scrollen */
   .cal-panel { padding: .5rem; }
   .cal-head h2 { min-width: 0; flex: 1; font-size: 1.05rem; }
@@ -376,7 +376,7 @@ dialog.confirm p { margin: .25rem 0 0; line-height: 1.45; }
             <span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span class="we">Sa</span><span class="we">So</span>
           </div>
           <div id="calendar" class="calendar"></div>
-          <p class="hint">Tippe auf einen Tag, um einen Dienst einzutragen. Tippe links auf eine Einrichtung, um ihre Dienste hervorzuheben.</p>
+          <p class="hint">Tippe auf einen Tag, um einen Dienst einzutragen. Tippe in der Liste auf eine Einrichtung, um ihre Dienste hervorzuheben.</p>
         </section>
       </div>
     </section>
