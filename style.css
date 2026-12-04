@@ -9,7 +9,6 @@
   --weekend: #f1f3f7;
   --today: #fff6d6;
   --danger: #d93a3a;
-  --pill-ink: 45%; /* Anteil Dienstfarbe in der Schrift der Kalendereinträge */
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -22,7 +21,6 @@
     --accent-soft: #24304a;
     --weekend: #20242e;
     --today: #3a3420;
-    --pill-ink: 0%;
     color-scheme: dark;
   }
 }
@@ -35,7 +33,6 @@
   --accent: #5b8eff;
   --accent-soft: #24304a;
   --weekend: #20242e;
-  --pill-ink: 0%;
   --today: #3a3420;
   color-scheme: dark;
 }
@@ -179,15 +176,11 @@ h2 { margin-top: 0; }
 .day .pills { display: flex; flex-direction: column; gap: 3px; }
 .pill {
   display: flex; align-items: center; gap: .3rem; overflow: hidden;
-  /* heller Farbton + farbiger Streifen links, Schrift in dunkler Variante der Dienstfarbe */
-  background: color-mix(in srgb, var(--c) 20%, var(--panel));
-  border-left: 3px solid var(--c);
-  color: color-mix(in srgb, var(--c) var(--pill-ink), var(--text));
-  border-radius: 4px; padding: .15rem .35rem;
+  background: var(--c); color: #fff; border-radius: 5px; padding: .15rem .35rem;
   font-size: .75rem; white-space: nowrap; transition: opacity .15s;
 }
-.pill .fdot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--fc); box-shadow: 0 0 0 1.5px var(--panel); flex: none; }
-.pill .wb { background: var(--panel); color: var(--text); border-radius: 3px; padding: 0 .25rem; font-size: .68rem; font-weight: 700; flex: none; }
+.pill .fdot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--fc); box-shadow: 0 0 0 1.5px #fff; flex: none; }
+.pill .wb { background: rgba(255,255,255,.9); color: #1d2330; border-radius: 3px; padding: 0 .25rem; font-size: .68rem; font-weight: 700; flex: none; }
 .pill b { flex: none; }
 .pill .t { opacity: .9; overflow: hidden; text-overflow: ellipsis; }
 .pill.dim { opacity: .22; filter: grayscale(.7); }
